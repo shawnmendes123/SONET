@@ -1,0 +1,121 @@
+/* =========================================================
+   SONET design tokens — five themes
+   Black & white first; colour arrives only as light.
+   ========================================================= */
+
+@property --p1 { syntax: "<color>"; inherits: true; initial-value: #6d4bd8; }
+@property --p2 { syntax: "<color>"; inherits: true; initial-value: #b2479a; }
+@property --p3 { syntax: "<color>"; inherits: true; initial-value: #3a3fb4; }
+@property --ang { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+
+:root {
+  /* Core neutrals (spec) */
+  --bg: #050505;
+  --bg-2: #0a0a0a;
+  --fg: #ffffff;
+  --fg-2: #a1a1aa;
+  --fg-3: #52525b;
+  --line: rgba(255, 255, 255, 0.07);
+  --line-2: rgba(255, 255, 255, 0.12);
+  --hover: rgba(255, 255, 255, 0.06);
+  --press: rgba(255, 255, 255, 0.1);
+  --invert-bg: #ffffff;
+  --invert-fg: #050505;
+  --ok: #3ddc84;
+  --warn: #f5b14c;
+
+  /* Theme light (overridden per theme) */
+  --t1: #6d4bd8;
+  --t2: #b2479a;
+  --t3: #3a3fb4;
+  --cd1: #b9a2ff;
+  --cd2: #ff9ad9;
+  --cd3: #8fb3ff;
+  --glow-blend: screen;
+  --glow-alpha: 0.85;
+  /* Theme wash strength behind everything (the room's own light). */
+  --wash: 0.42;
+
+  /* Settings-driven (written by useAppearance) */
+  --accent-pct: 65%;
+  --ambient: 0.75;
+  --gradient: 0.8;
+  --lyric-scale: 1;
+  --lyric-gap: 1;
+
+  /* Ambient colours: album palette mixed into theme light */
+  --a1: color-mix(in oklab, var(--p1) var(--accent-pct), var(--t1));
+  --a2: color-mix(in oklab, var(--p2) var(--accent-pct), var(--t2));
+  --a3: color-mix(in oklab, var(--p3) var(--accent-pct), var(--t3));
+  /* UI accent drawn from the current light (progress, glows, active states). */
+  --accent: color-mix(in oklab, var(--a1) 70%, white);
+
+  --font: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+  --radius: 10px;
+
+  transition: --p1 2.4s var(--ease), --p2 2.4s var(--ease), --p3 2.4s var(--ease);
+}
+
+[data-font="inter"] { --font: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif; }
+[data-font="manrope"] { --font: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif; }
+
+/* Album: the room is lit entirely by the current cover's colours. */
+[data-theme="album"] {
+  --t1: var(--p1); --t2: var(--p2); --t3: var(--p3);
+  --a1: var(--p1); --a2: var(--p2); --a3: var(--p3);
+  --cd1: color-mix(in oklab, var(--p1) 55%, white);
+  --cd2: color-mix(in oklab, var(--p2) 55%, white);
+  --cd3: color-mix(in oklab, var(--p3) 55%, white);
+  --wash: 0.6;
+  --glow-alpha: 0.9;
+  /* A faint tint of the cover in the base itself, like light in the room. */
+  --bg: color-mix(in oklab, var(--p1) 7%, #050505);
+  --bg-2: color-mix(in oklab, var(--p1) 10%, #0a0a0a);
+}
+[data-theme="purple"] {
+  --t1: #7b4dff; --t2: #d0459c; --t3: #3d46e0;
+  --cd1: #b9a2ff; --cd2: #ff9ad9; --cd3: #8fb3ff;
+}
+[data-theme="sunset"] {
+  --t1: #ff6a2b; --t2: #ff3d6e; --t3: #ffb23d;
+  --cd1: #ffb27a; --cd2: #ff7f96; --cd3: #ffd98a;
+}
+[data-theme="aurora"] {
+  --t1: #12d39c; --t2: #16b4e8; --t3: #0b8f7a;
+  --cd1: #78f2cf; --cd2: #7adfff; --cd3: #57e0b0;
+}
+[data-theme="dark"] {
+  --t1: #3a3a40; --t2: #26262b; --t3: #4a4a52;
+  --cd1: #f4f4f5; --cd2: #a1a1aa; --cd3: #d4d4d8;
+  /* Album colour is heavily desaturated toward graphite here. */
+  --a1: color-mix(in oklab, var(--p1) calc(var(--accent-pct) * 0.45), #2c2c31);
+  --a2: color-mix(in oklab, var(--p2) calc(var(--accent-pct) * 0.45), #1f1f23);
+  --a3: color-mix(in oklab, var(--p3) calc(var(--accent-pct) * 0.45), #3a3a41);
+  --glow-alpha: 0.55;
+  --wash: 0.3;
+  --accent: #e4e4e7;
+}
+[data-theme="light"] {
+  --bg: #f4f4f2;
+  --bg-2: #eaeae6;
+  --fg: #0a0a0a;
+  --fg-2: #52525b;
+  --fg-3: #a1a1aa;
+  --line: rgba(0, 0, 0, 0.07);
+  --line-2: rgba(0, 0, 0, 0.12);
+  --hover: rgba(0, 0, 0, 0.05);
+  --press: rgba(0, 0, 0, 0.09);
+  --invert-bg: #0a0a0a;
+  --invert-fg: #f4f4f2;
+  --t1: #cfc6ff; --t2: #ffd0dc; --t3: #c6e6ff;
+  --cd1: #ffffff; --cd2: #e4e4e7; --cd3: #f4f4f5;
+  --a1: color-mix(in oklab, var(--p1) calc(var(--accent-pct) * 0.55), #ffffff);
+  --a2: color-mix(in oklab, var(--p2) calc(var(--accent-pct) * 0.55), #ffffff);
+  --a3: color-mix(in oklab, var(--p3) calc(var(--accent-pct) * 0.55), #ffffff);
+  --glow-blend: multiply;
+  --glow-alpha: 0.75;
+  --wash: 0.6;
+  --accent: color-mix(in oklab, var(--a1) 75%, black);
+}

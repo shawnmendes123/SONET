@@ -1,0 +1,58 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "SONET",
+  "version": "1.0.0",
+  "identifier": "app.sonet.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "SONET",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 340,
+        "minHeight": 104,
+        "center": true,
+        "decorations": false,
+        "visible": false,
+        "resizable": true,
+        "backgroundColor": "#050505",
+        "shadow": true
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "font-src": "'self' data:",
+        "img-src": "'self' data: blob: https://i.scdn.co https://mosaic.scdn.co https://*.spotifycdn.com",
+        "connect-src": "'self' ipc: http://ipc.localhost"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi", "dmg", "app", "deb", "appimage"],
+    "category": "Music",
+    "shortDescription": "Music, Made Visible.",
+    "longDescription": "SONET is a desktop lyrics companion for Spotify: time-synced lyrics, album-lit ambience and a CD unboxing ritual for every song.",
+    "copyright": "© 2026 Shawn Mendes",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": { "installMode": "currentUser" }
+    }
+  }
+}
