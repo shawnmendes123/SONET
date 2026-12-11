@@ -201,3 +201,8 @@ footer a { color: var(--fg-2); }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; }
 }
+
+.alt { margin: 10px 0 0; font-size: 13.5px; color: var(--fg-3); }
+.alt a { color: var(--fg-2); text-decoration: none; border-bottom: 1px solid rgba(255, 255, 255, 0.18); transition: color 0.2s, border-color 0.2s; }
+.alt a:hover { color: var(--fg); border-color: rgba(255, 255, 255, 0.5); }
+.alt .sep { color: var(--fg-3); }

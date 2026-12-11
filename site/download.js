@@ -18,6 +18,20 @@
   const notice = document.getElementById("platform-notice");
   const buttons = [document.getElementById("download"), document.getElementById("download-2")];
 
+  // "Also for …" row: hide the visitor's own platform, keep the others.
+  const alt = document.getElementById("alt-downloads");
+    const own = os === "ios" || os === "android" ? "windows" : os;
+  if (alt) {
+    alt.querySelectorAll(".sep").forEach((el) => el.remove());
+    alt.querySelectorAll("a[data-os]").forEach((el) => { if (el.dataset.os === own) el.remove(); });
+    [...alt.querySelectorAll("a[data-os]")].slice(1).forEach((a) => {
+      const sep = document.createElement("span");
+      sep.className = "sep";
+      sep.textContent = " · ";
+      a.before(sep);
+    });
+  }
+
   const say = (text) => {
     notice.textContent = text;
     notice.hidden = false;
@@ -32,22 +46,27 @@
     );
   } else if (os === "mac") {
     label.textContent = "Download for Mac";
-    say("On Mac, SONET uses the “My Spotify account” mode (Spotify Premium + a five-minute setup). The no-login mode is Windows-only for now.");
+    say("After installing, right-click SONET in Applications → Open the first time. On Mac, SONET uses the “My Spotify account” mode (Spotify Premium + a five-minute setup); the no-login mode is Windows-only for now.");
   } else if (os === "linux") {
     label.textContent = "Download for Linux";
   }
 
-  const pick = (assets) => {
+  const pickFor = (target, assets) => {
     const find = (re) => assets.find((a) => re.test(a.name));
-    if (os === "mac") return find(/\.dmg$/i);
-    if (os === "linux") return find(/\.AppImage$/i) || find(/\.deb$/i);
-    if (os === "windows") return find(/x64-setup\.exe$/i) || find(/\.msi$/i);
+    if (target === "mac") return find(/\.dmg$/i);
+    if (target === "linux") return find(/\.AppImage$/i) || find(/\.deb$/i);
+    if (target === "windows") return find(/x64-setup\.exe$/i) || find(/\.msi$/i);
     return null;
   };
+  const pick = (assets) => pickFor(os, assets);
 
   fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } })
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
     .then((rel) => {
+      (alt ? [...alt.querySelectorAll("a[data-os]")] : []).forEach((a) => {
+        const x = pickFor(a.dataset.os, rel.assets || []);
+        if (x) a.href = x.browser_download_url;
+      });
       const asset = pick(rel.assets || []);
       if (asset) {
         buttons.forEach((b) => b && (b.href = asset.browser_download_url));
