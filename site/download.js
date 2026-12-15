@@ -46,7 +46,7 @@
     );
   } else if (os === "mac") {
     label.textContent = "Download for Mac";
-    say("After installing, right-click SONET in Applications → Open the first time. On Mac, SONET uses the “My Spotify account” mode (Spotify Premium + a five-minute setup); the no-login mode is Windows-only for now.");
+    say("First launch: if macOS says it “could not verify” SONET, click Done, then go to System Settings → Privacy & Security and click Open Anyway (one time only). On Mac, SONET uses the “My Spotify account” mode (Spotify Premium + a five-minute setup); the no-login mode is Windows-only for now.");
   } else if (os === "linux") {
     label.textContent = "Download for Linux";
   }
