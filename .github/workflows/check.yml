@@ -1,0 +1,36 @@
+# Compiles the native code on Windows and macOS for every branch push, so
+# platform-specific code is checked before a release is built.
+name: Check
+
+on:
+  push:
+    branches-ignore: [main, release]
+  workflow_dispatch:
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+      - name: Placeholder frontend
+        shell: bash
+        run: mkdir -p dist && echo '<!doctype html><title>SONET</title>' > dist/index.html
+      - name: cargo check + test
+        shell: bash
+        working-directory: src-tauri
+        run: |
+          set -o pipefail
+          status=0
+          cargo check --message-format short 2>&1 | tee ../check.txt || status=1
+          if [ $status -eq 0 ]; then cargo test --message-format short 2>&1 | tee -a ../check.txt || status=1; fi
+          # Surface compiler errors as annotations, readable without signing in.
+          grep -E "(error|warning)(\[[A-Z0-9]+\])?: |panicked|FAILED" ../check.txt | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+          exit $status

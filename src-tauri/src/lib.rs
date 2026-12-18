@@ -1,13 +1,17 @@
+mod discord;
+mod files;
+mod lrclib;
 mod media;
 mod oauth;
 mod secure;
+mod views;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 
 struct AppState {
     close_to_tray: AtomicBool,
@@ -41,6 +45,8 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
@@ -56,13 +62,27 @@ pub fn run() {
             media::media_supported,
             media::media_snapshot,
             media::media_control,
+            views::overlay_open,
+            views::overlay_close,
+            views::overlay_lock,
+            views::wallpaper_supported,
+            views::wallpaper_start,
+            views::wallpaper_stop,
+            files::save_png,
+            lrclib::lrclib_publish,
+            discord::discord_set,
+            discord::discord_clear,
         ])
         .setup(|app| {
             let show = MenuItem::with_id(app, "show", "Show SONET", true, None::<&str>)?;
             let mini = MenuItem::with_id(app, "mini", "Mini-player", true, None::<&str>)?;
+            let floating = MenuItem::with_id(app, "floating", "Floating lyrics", true, None::<&str>)?;
+            let lock = MenuItem::with_id(app, "floating-lock", "Lock / unlock floating lyrics", true, None::<&str>)?;
+            let wallpaper = MenuItem::with_id(app, "wallpaper", "Live wallpaper", cfg!(windows), None::<&str>)?;
             let sep = PredefinedMenuItem::separator(app)?;
+            let sep2 = PredefinedMenuItem::separator(app)?;
             let quit = MenuItem::with_id(app, "quit", "Quit SONET", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &mini, &sep, &quit])?;
+            let menu = Menu::with_items(app, &[&show, &mini, &sep, &floating, &lock, &wallpaper, &sep2, &quit])?;
 
             let mut tray = TrayIconBuilder::with_id("sonet-tray")
                 .tooltip("SONET — Music, Made Visible.")
@@ -73,6 +93,10 @@ pub fn run() {
                     "mini" => {
                         show_main(app);
                         let _ = app.emit("sonet://toggle-mini", ());
+                    }
+                    // The main window owns these settings; it decides what to do.
+                    "floating" | "floating-lock" | "wallpaper" => {
+                        let _ = app.emit("sonet://tray", event.id.as_ref().to_string());
                     }
                     "quit" => app.exit(0),
                     _ => {}
@@ -107,13 +131,26 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() != "main" {
+                    return;
+                }
                 let state = window.state::<AppState>();
                 if state.close_to_tray.load(Ordering::Relaxed) {
                     api.prevent_close();
                     let _ = window.hide();
+                } else {
+                    // Closing SONET closes its floating lyrics and wallpaper too.
+                    let app = window.app_handle();
+                    views::overlay_close(app.clone());
+                    views::cleanup(app);
                 }
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running SONET");
+        .build(tauri::generate_context!())
+        .expect("error while building SONET")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                views::cleanup(app);
+            }
+        });
 }

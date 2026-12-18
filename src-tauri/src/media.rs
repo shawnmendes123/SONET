@@ -31,7 +31,7 @@ pub struct MediaSnapshot {
 
 #[tauri::command]
 pub fn media_supported() -> bool {
-    cfg!(windows)
+    cfg!(any(windows, target_os = "macos"))
 }
 
 #[tauri::command]
@@ -174,13 +174,207 @@ mod imp {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+mod imp {
+    //! macOS: ask the Spotify and Music apps directly through AppleScript, their
+    //! official scripting interface. macOS asks the user once for permission
+    //! ("SONET wants to control Spotify").
+
+    use super::MediaSnapshot;
+    use std::process::Command;
+    use std::sync::Mutex;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[derive(Clone, Copy, PartialEq, Debug)]
+    enum App {
+        Spotify,
+        Music,
+    }
+    impl App {
+        fn name(self) -> &'static str {
+            match self {
+                App::Spotify => "Spotify",
+                App::Music => "Music",
+            }
+        }
+        fn label(self) -> &'static str {
+            match self {
+                App::Spotify => "Spotify",
+                App::Music => "Apple Music",
+            }
+        }
+    }
+
+    static LAST: Mutex<Option<App>> = Mutex::new(None);
+
+    fn running(app: App) -> bool {
+        Command::new("/usr/bin/pgrep")
+            .args(["-x", app.name()])
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+    }
+
+    fn osascript(script: &str) -> Result<String, String> {
+        let out = Command::new("/usr/bin/osascript")
+            .args(["-e", script])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr);
+            if err.contains("-1743") || err.contains("Not authorized") {
+                return Err("Automation permission needed: allow SONET in System Settings → Privacy & Security → Automation.".into());
+            }
+            return Err(err.trim().to_string());
+        }
+        Ok(String::from_utf8_lossy(&out.stdout).trim_end_matches(['\n', '\r']).to_string())
+    }
+
+    fn info_script(app: App) -> String {
+        let duration = match app {
+            App::Spotify => "((duration of t) as string)",
+            App::Music => "((round ((duration of t) * 1000)) as string)",
+        };
+        let art = match app {
+            App::Spotify => "(artwork url of t)",
+            App::Music => "\"\"",
+        };
+        format!(
+            r#"tell application "{name}"
+set st to (player state as string)
+if st is "stopped" then return ""
+set t to current track
+set d to character id 31
+return st & d & (name of t) & d & (artist of t) & d & (album of t) & d & {duration} & d & ((player position) as string) & d & {art}
+end tell"#,
+            name = app.name()
+        )
+    }
+
+    struct Info {
+        playing: bool,
+        title: String,
+        artist: String,
+        album: String,
+        duration_ms: Option<i64>,
+        position_ms: Option<i64>,
+        art: Option<String>,
+    }
+
+    fn num(s: &str) -> Option<f64> {
+        s.trim().replace(',', ".").parse::<f64>().ok()
+    }
+
+    fn parse(raw: &str) -> Option<Info> {
+        let f: Vec<&str> = raw.split('\u{1f}').collect();
+        if f.len() < 7 || f[1].is_empty() {
+            return None;
+        }
+        Some(Info {
+            playing: f[0].trim() == "playing",
+            title: f[1].to_string(),
+            artist: f[2].to_string(),
+            album: f[3].to_string(),
+            duration_ms: num(f[4]).map(|v| v as i64).filter(|v| *v > 0),
+            position_ms: num(f[5]).map(|v| (v * 1000.0) as i64),
+            art: Some(f[6].trim().to_string()).filter(|a| a.starts_with("https://")),
+        })
+    }
+
+    fn read(app: App) -> Result<Option<Info>, String> {
+        if !running(app) {
+            return Ok(None);
+        }
+        Ok(parse(&osascript(&info_script(app))?))
+    }
+
+    /// Artwork from the Music app comes back as `«data PNGf89504E47…»`.
+    fn music_artwork() -> Option<String> {
+        use base64::Engine;
+        let raw = osascript(r#"tell application "Music" to get raw data of artwork 1 of current track"#).ok()?;
+        let start = raw.find("«data ")? + "«data ".len() + 4;
+        let end = raw[start..].find('»')? + start;
+        let bytes = hex::decode(&raw[start..end]).ok()?;
+        let mime = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) { "image/png" } else { "image/jpeg" };
+        Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+    }
+
+    pub fn snapshot(with_artwork: bool) -> Result<Option<MediaSnapshot>, String> {
+        let spotify = read(App::Spotify)?;
+        let music = read(App::Music)?;
+        // Prefer whichever is playing; then Spotify.
+        let pick = match (&spotify, &music) {
+            (Some(s), Some(m)) if !s.playing && m.playing => Some((App::Music, music)),
+            (Some(_), _) => Some((App::Spotify, spotify)),
+            (None, Some(_)) => Some((App::Music, music)),
+            _ => None,
+        };
+        let Some((app, Some(info))) = pick else {
+            *LAST.lock().unwrap() = None;
+            return Ok(None);
+        };
+        *LAST.lock().unwrap() = Some(app);
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+        let artwork = match app {
+            App::Spotify => info.art.clone(),
+            App::Music if with_artwork => music_artwork(),
+            App::Music => None,
+        };
+        Ok(Some(MediaSnapshot {
+            source_app: app.label().into(),
+            title: info.title,
+            artist: info.artist,
+            album: info.album,
+            playing: info.playing,
+            position_ms: info.position_ms,
+            duration_ms: info.duration_ms,
+            position_at_ms: info.position_ms.map(|_| now),
+            can_play_pause: true,
+            can_next: true,
+            can_previous: true,
+            can_seek: true,
+            artwork,
+        }))
+    }
+
+    pub fn control(action: &str, position_ms: Option<i64>) -> Result<bool, String> {
+        let app = LAST.lock().unwrap().unwrap_or(App::Spotify);
+        let verb = match action {
+            "toggle" => "playpause".to_string(),
+            "play" => "play".to_string(),
+            "pause" => "pause".to_string(),
+            "next" => "next track".to_string(),
+            "previous" => "previous track".to_string(),
+            "seek" => format!("set player position to {:.2}", position_ms.unwrap_or(0).max(0) as f64 / 1000.0),
+            _ => return Err(format!("unknown action {action}")),
+        };
+        osascript(&format!(r#"tell application "{}" to {}"#, app.name(), verb))?;
+        Ok(true)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn parses_spotify_line() {
+            let raw = "playing\u{1f}Love Me Not\u{1f}Ravyn Lenae\u{1f}Bird's Eye\u{1f}213000\u{1f}12,5\u{1f}https://i.scdn.co/image/x";
+            let i = parse(raw).unwrap();
+            assert!(i.playing);
+            assert_eq!(i.duration_ms, Some(213000));
+            assert_eq!(i.position_ms, Some(12500));
+            assert_eq!(i.art.as_deref(), Some("https://i.scdn.co/image/x"));
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 mod imp {
     use super::MediaSnapshot;
     pub fn snapshot(_with_artwork: bool) -> Result<Option<MediaSnapshot>, String> {
-        Err("This PC mode is available on Windows.".into())
+        Err("No-login mode is available on Windows and macOS.".into())
     }
     pub fn control(_action: &str, _position_ms: Option<i64>) -> Result<bool, String> {
-        Err("This PC mode is available on Windows.".into())
+        Err("No-login mode is available on Windows and macOS.".into())
     }
 }
