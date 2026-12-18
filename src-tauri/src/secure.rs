@@ -4,7 +4,7 @@
 const SERVICE: &str = "app.sonet.desktop";
 
 /// Only these keys may be touched from the frontend.
-const ALLOWED_KEYS: &[&str] = &["spotify_refresh_token"];
+const ALLOWED_KEYS: &[&str] = &["spotify_refresh_token", "deepl_api_key"];
 
 fn entry(key: &str) -> Result<keyring::Entry, String> {
     if !ALLOWED_KEYS.contains(&key) {

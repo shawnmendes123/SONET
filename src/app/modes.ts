@@ -15,6 +15,19 @@ async function guard(fn: () => Promise<void>) {
   }
 }
 
+export const togglePartyMode = () =>
+  guard(async () => {
+    const mode = app().mode;
+    if (mode === "party") {
+      app().patch({ mode: "main" });
+      await appWindow.setFullscreen(false);
+    } else {
+      if (mode === "mini") await exitMiniWindow();
+      app().patch({ mode: "party", settingsOpen: false });
+      await appWindow.setFullscreen(true);
+    }
+  });
+
 export const toggleAmbient = () =>
   guard(async () => {
     const mode = app().mode;
@@ -30,6 +43,7 @@ export const toggleAmbient = () =>
 
 export const exitAmbient = () => {
   if (app().mode === "ambient") void toggleAmbient();
+  if (app().mode === "party") void togglePartyMode();
 };
 
 export const toggleMini = () =>
@@ -39,7 +53,7 @@ export const toggleMini = () =>
       await exitMiniWindow();
       app().patch({ mode: "main" });
     } else {
-      if (mode === "ambient") await appWindow.setFullscreen(false);
+      if (mode === "ambient" || mode === "party") await appWindow.setFullscreen(false);
       app().patch({ mode: "mini", settingsOpen: false, unboxing: null });
       await enterMiniWindow(useSettings.getState().miniAlwaysOnTop);
     }

@@ -1,5 +1,7 @@
 import { RotateCw } from "lucide-react";
-import { nudgeLyrics, reloadLyrics, songOffset } from "../../app/controller";
+import { useState } from "react";
+import { canShareFix, nudgeLyrics, openShare, reloadLyrics, seekTo, shareTimingFix, songOffset } from "../../app/controller";
+import { clock } from "../../services/synchronization/clock";
 import { useSettings } from "../../stores/settings";
 import { openExternal } from "../../services/platform";
 import { currentTrack, useApp } from "../../stores/app";
@@ -7,16 +9,24 @@ import { DiscO } from "../branding/Wordmark";
 import { LyricsView } from "./LyricsView";
 
 /** Picks the right lyric presentation for the current state. */
-export function LyricsStage({ variant = "main" }: { variant?: "main" | "ambient" }) {
+export function LyricsStage({ variant = "main" }: { variant?: "main" | "ambient" | "wallpaper" }) {
   const snapshot = useApp((s) => s.snapshot);
+  const allowed = useApp((s) => s.controlsAllowed) !== false;
+  const canSeek = variant !== "wallpaper" && allowed && snapshot?.kind === "active" && !snapshot.disallows.includes("seeking");
   const lyrics = useApp((s) => s.lyrics);
   const track = useApp(currentTrack);
 
-  if (!snapshot) return <Quiet kicker="Connected to Spotify." title="Listening…" />;
+  if (!snapshot) return <Quiet kicker={useApp.getState().listening === "local" ? "Listening on this computer." : "Connected to Spotify."} title="Listening…" />;
 
   if (snapshot.kind === "idle" || !track) {
     if (snapshot.kind === "active" && snapshot.itemType === "ad") return <Quiet kicker="Advertisement" title="Back in a moment." />;
-    return <Quiet kicker="Nothing playing" title="Let the music speak." sub="Press play in Spotify on any device. SONET will follow." />;
+    return (
+      <Quiet
+        kicker="Nothing playing"
+        title="Let the music speak."
+        sub={useApp.getState().listening === "local" ? "Press play in your music app. SONET will follow." : "Press play in Spotify on any device. SONET will follow."}
+      />
+    );
   }
 
   switch (lyrics.status) {
@@ -34,7 +44,13 @@ export function LyricsStage({ variant = "main" }: { variant?: "main" | "ambient"
     case "synced":
       return (
         <>
-          <LyricsView lines={lyrics.doc.lines} wordTiming={lyrics.doc.hasWordTiming} variant={variant} />
+          <LyricsView
+            lines={lyrics.doc.lines}
+            wordTiming={lyrics.doc.hasWordTiming}
+            variant={variant}
+            onSeek={canSeek ? (i) => void seekTo(lyrics.doc.lines[i].time - clock.offsetMs + 30) : undefined}
+            onShare={variant === "wallpaper" ? undefined : (i) => openShare([i])}
+          />
           {variant === "main" && <SyncChip approximate={!!lyrics.approximate} rough={!!lyrics.rough} />}
           {variant === "main" && <Attribution text={lyrics.source.attribution} />}
         </>
@@ -124,7 +140,44 @@ function SyncChip({ approximate, rough }: { approximate: boolean; rough: boolean
       <button className="sync-btn" onClick={() => nudgeLyrics(500)} title="Lyrics too late? Bring them forward  ( ] )">
         Earlier
       </button>
+      {canShareFix() && <ShareFix />}
     </div>
+  );
+}
+
+/** Offer the listener's timing fix back to LRCLIB, after a clear confirmation. */
+function ShareFix() {
+  const [step, setStep] = useState<"idle" | "confirm" | "sending" | "done">("idle");
+  const toast = useApp((s) => s.toast);
+  if (step === "done") return <span className="sync-text ok">Shared with LRCLIB. Thank you!</span>;
+  if (step === "idle")
+    return (
+      <button className="sync-btn accent" onClick={() => setStep("confirm")} title="Send this corrected timing to LRCLIB so everyone gets it">
+        Share fix
+      </button>
+    );
+  return (
+    <span className="share-fix">
+      <span className="sync-text">Lyrics now match the song exactly? This updates LRCLIB for everyone.</span>
+      <button
+        className="sync-btn accent"
+        disabled={step === "sending"}
+        onClick={() => {
+          setStep("sending");
+          shareTimingFix()
+            .then(() => setStep("done"))
+            .catch((e) => {
+              setStep("idle");
+              toast(String((e as Error)?.message ?? e), "warn");
+            });
+        }}
+      >
+        {step === "sending" ? "Sending…" : "Yes, share"}
+      </button>
+      <button className="sync-btn" onClick={() => setStep("idle")}>
+        Cancel
+      </button>
+    </span>
   );
 }
 

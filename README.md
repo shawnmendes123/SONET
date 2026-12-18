@@ -10,15 +10,31 @@ Built with Tauri 2 (Rust), React 19, TypeScript, Vite, Tailwind CSS 4, GSAP, Mot
 
 ## Two ways to listen
 
-| | **This PC** (default, Windows) | **Spotify account** |
+| | **This computer** (default, Windows & macOS) | **Spotify account** |
 | --- | --- | --- |
 | Setup | None: no login | Spotify Premium + a free developer "app key" (guided, about 5 min) |
-| Follows | Any player on this computer: Spotify desktop, Apple Music, YouTube Music in a browser, VLC… | Spotify on any device: phone, speakers, web |
+| Follows | Windows: any player in the media controls (Spotify, Apple Music, YouTube Music in a browser, VLC…). macOS: the Spotify and Music apps, after you allow it once | Spotify on any device: phone, speakers, web |
 | Song-change detection | About 1 s (reads Windows' media session every 300 ms) | 1–3 s (Spotify's servers lag a little) |
 | Controls | Play/pause, next, previous, seek (where the player allows) | Everything, including volume, shuffle and repeat |
 | User limit | None | 5 users per Spotify app in Development Mode |
 
 Switch any time in **Settings → Listening**.
+
+## New in 1.1
+
+- **Lyric cards.** Pick 1–4 lines (`Ctrl/⌘+S`, the share button, or right-click any line) and save a Story, Post or Square image in the album's colours, with the cover and song. Romanised/translated lines can be included.
+- **Floating lyrics** (`Ctrl/⌘+Shift+L`). A see-through bar above all windows showing the current line. Locked, clicks pass through it; unlock from the tray menu or Settings to move and resize it.
+- **Live wallpaper** (Windows). The album-lit room, a clock and the lyrics sit behind your desktop icons.
+- **Party mode** (`Ctrl/⌘+Shift+P`). Huge current line with the next one waiting, for a TV or projector.
+- **Click a line to jump** the song to it (where the player allows seeking).
+- **Romanised lyrics**, on-device: Hindi, Punjabi, Korean, Japanese kana, Russian and Greek in Latin letters, under each line or instead of it.
+- **Translations** under each line: MyMemory (free, a few songs a day) or your own free DeepL key (kept in the OS keychain). Off by default.
+- **Your SONET.** Private listening history on this computer: weekly, monthly and all-time recaps with top songs and artists, and a shareable recap image.
+- **Share a timing fix.** After nudging a song's timing until it's exact, send the corrected lyrics to LRCLIB so everyone gets them (with a confirmation step).
+- **Discord.** "Listening to SONET" with the song and, optionally, the current lyric.
+- **Unboxing styles.** CD, vinyl, cassette or a minimal fade.
+- **No-login mode on macOS** through Spotify's and Music's AppleScript interface.
+- **Automatic updates.** Installed copies check GitHub Releases for a signed new version and ask before installing.
 
 ## Features
 
@@ -131,7 +147,10 @@ All shortcuts except `Esc` can be rebound in **Settings → Application**. Short
 | --- | --- | --- |
 | `accounts.spotify.com` | Client ID, PKCE challenge/verifier, authorization code, refresh token | Sign-in and token refresh |
 | `api.spotify.com` | Your access token | Read playback state; send controls you press |
-| `lrclib.net` | Song title, artist, album, duration | Find synced lyrics |
+| `lrclib.net` | Song title, artist, album, duration; corrected lyrics only if you press "Share fix" | Find synced lyrics; publish a timing fix you chose to share |
+| `api.mymemory.translated.net` / `api-free.deepl.com` | Lyric lines (only when Translate is on) | Translations |
+| Discord desktop app (local socket) | Song, artist and current lyric (only when enabled) | Your Discord status |
+| `github.com` | Version check | Automatic updates |
 | `i.scdn.co` (Spotify CDN) | Image request | Album artwork for display and colour extraction |
 
 - The **refresh token** is stored in the OS keychain (Windows Credential Manager). The access token stays in memory only. Tokens are never logged.

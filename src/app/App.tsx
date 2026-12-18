@@ -11,6 +11,9 @@ import { Ambient, Grain } from "../components/ambient/Ambient";
 import { Wordmark } from "../components/branding/Wordmark";
 import { Onboarding } from "../components/onboarding/Onboarding";
 import { SettingsPanel } from "../components/settings/SettingsPanel";
+import { ShareSheet } from "../components/share/ShareSheet";
+import { UpdateBanner } from "../components/share/UpdateBanner";
+import { Recap } from "../components/recap/Recap";
 import { Experience } from "./Experience";
 
 export default function App() {
@@ -21,6 +24,9 @@ export default function App() {
   const settingsOpen = useApp((s) => s.settingsOpen);
   const toasts = useApp((s) => s.toasts);
   const mode = useApp((s) => s.mode);
+  const share = useApp((s) => s.share);
+  const recapOpen = useApp((s) => s.recapOpen);
+  const update = useApp((s) => s.update);
   const welcome = useWelcome(auth);
 
   useEffect(() => {
@@ -50,6 +56,9 @@ export default function App() {
 
       <AnimatePresence>{welcome && <Welcome key="welcome" />}</AnimatePresence>
       <AnimatePresence>{settingsOpen && <SettingsPanel key="settings" />}</AnimatePresence>
+      <AnimatePresence>{share && auth === "connected" && <ShareSheet key="share" />}</AnimatePresence>
+      <AnimatePresence>{recapOpen && <Recap key="recap" />}</AnimatePresence>
+      <AnimatePresence>{update && mode === "main" && <UpdateBanner key="update" />}</AnimatePresence>
 
       <div className="toasts" aria-live="polite">
         <AnimatePresence>

@@ -43,7 +43,8 @@ export function extractPalette(url: string): Promise<Palette> {
   return p;
 }
 
-async function run(url: string): Promise<Palette> {
+/** Artwork as a local Blob (data: URLs decoded, https fetched through Rust), so canvases never get tainted. */
+export async function loadArtwork(url: string): Promise<Blob> {
   let blob: Blob;
   if (url.startsWith("data:")) {
     // Artwork from Windows arrives inline; decode without fetch (CSP-safe).
@@ -58,7 +59,11 @@ async function run(url: string): Promise<Palette> {
     if (!res.ok) throw new Error(`artwork ${res.status}`);
     blob = await res.blob();
   }
-  const bitmap = await createImageBitmap(blob);
+  return blob;
+}
+
+async function run(url: string): Promise<Palette> {
+  const bitmap = await createImageBitmap(await loadArtwork(url));
 
   const N = 48;
   const canvas = document.createElement("canvas");

@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { LyricsState, Palette, PlaybackSnapshot, SpotifyProfile } from "../types";
 
 export type AuthStatus = "booting" | "signed-out" | "connecting" | "connected" | "error";
-export type Mode = "main" | "ambient" | "mini";
+export type Mode = "main" | "ambient" | "mini" | "party";
 export type NetStatus = "online" | "offline" | "rate-limited";
 
 export interface Toast {
@@ -11,7 +11,7 @@ export interface Toast {
   tone?: "info" | "warn";
 }
 
-interface AppStore {
+export interface AppStore {
   /* session */
   auth: AuthStatus;
   authError: string | null;
@@ -33,8 +33,17 @@ interface AppStore {
   lyrics: LyricsState;
   palette: Palette | null;
 
+  /** Romanised / translated text per lyric line (same indexes as the synced lines). */
+  extras: { trackId: string; roman: (string | null)[] | null; translation: (string | null)[] | null; translating: boolean } | null;
+  /** "This computer" mode needs macOS Automation permission. */
+  needsAutomation: boolean;
+
   /* ui */
   mode: Mode;
+  /** Share-card sheet: which line indexes are preselected. */
+  share: { lines: number[] } | null;
+  recapOpen: boolean;
+  update: { version: string; notes: string; state: "available" | "downloading" | "ready" | "error"; progress: number } | null;
   settingsOpen: boolean;
   /** Track id the unboxing overlay is currently presenting (null = none). */
   unboxing: { trackId: string; variant: "initial" | "change" | "cached"; runId: number } | null;
@@ -58,7 +67,12 @@ export const useApp = create<AppStore>()((set) => ({
   net: "online",
   lyrics: { status: "idle" },
   palette: null,
+  extras: null,
+  needsAutomation: false,
   mode: "main",
+  share: null,
+  recapOpen: false,
+  update: null,
   settingsOpen: false,
   unboxing: null,
   toasts: [],

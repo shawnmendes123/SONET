@@ -67,7 +67,7 @@ export interface LyricsDoc {
 export type LyricsState =
   | { status: "idle" }
   | { status: "loading"; trackId: string }
-  | { status: "synced"; trackId: string; doc: LyricsDoc; source: LyricsSource; approximate?: boolean; rough?: boolean }
+  | { status: "synced"; trackId: string; doc: LyricsDoc; source: LyricsSource; approximate?: boolean; rough?: boolean; /** Original LRC text. */ raw?: string }
   | { status: "plain"; trackId: string; text: string; source: LyricsSource }
   | { status: "instrumental"; trackId: string; source: LyricsSource | null }
   | { status: "unavailable"; trackId: string; reason: "not-found" | "disabled" | "episode" }

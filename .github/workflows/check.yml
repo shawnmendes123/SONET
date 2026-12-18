@@ -36,3 +36,32 @@ jobs:
           grep -E "(error|warning)(\[[A-Z0-9]+\])?: |panicked|FAILED" ../check.txt | head -40 | while IFS= read -r line; do echo "::error::$line"; done
           grep -E "test result:|Finished" ../check.txt | while IFS= read -r line; do echo "::notice::$line"; done
           exit $status
+
+  # Full installer build (unsigned, no updater files) to catch bundling problems early.
+  bundle:
+    needs: native
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+      - run: npm ci
+      - name: Build installers
+        shell: bash
+        run: |
+          set +e
+          npx tauri build --ci --config '{"bundle":{"createUpdaterArtifacts":false}}' 2>&1 | tee build.txt
+          status=${PIPESTATUS[0]}
+          grep -E "error(\[[A-Z0-9]+\])?:|Error |failed" build.txt | head -30 | while IFS= read -r line; do echo "::error::$line"; done
+          ls src-tauri/target/release/bundle/*/ 2>/dev/null | while IFS= read -r line; do echo "::notice::$line"; done
+          exit $status

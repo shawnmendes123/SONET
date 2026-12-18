@@ -116,6 +116,20 @@ pub fn run() {
             }
             tray.build(app)?;
 
+            // Debug builds only: SONET_SMOKE=overlay opens the floating lyrics on start (native smoke test).
+            #[cfg(debug_assertions)]
+            if std::env::var("SONET_SMOKE").as_deref() == Ok("overlay") {
+                let h = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(5));
+                    let _ = h.clone().run_on_main_thread(move || {
+                        if let Err(e) = views::overlay_open(h, None, false) {
+                            eprintln!("smoke: overlay_open failed: {e}");
+                        }
+                    });
+                });
+            }
+
             // The window starts hidden so the frontend can fade in without a white
             // flash. Safety net: show it anyway if the frontend never signals ready.
             let handle = app.handle().clone();

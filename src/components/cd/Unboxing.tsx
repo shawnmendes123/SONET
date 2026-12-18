@@ -5,6 +5,8 @@ import { currentTrack, useApp } from "../../stores/app";
 import { useSettings } from "../../stores/settings";
 import { JewelCase } from "./JewelCase";
 import { Disc } from "./Disc";
+import { CassetteRig, FadeRig, VinylRig } from "./Rigs";
+import { buildCassette, buildFade, buildVinyl, type Built } from "../../animations/styles";
 
 /** Longest we will hold at "spin" waiting for lyrics before revealing anyway. */
 const MAX_HOLD_MS = 2600;
@@ -34,7 +36,17 @@ export function Unboxing({ onReveal }: { onReveal: () => void }) {
     spin: useRef<HTMLDivElement>(null),
     caption: useRef<HTMLDivElement>(null),
   };
-  const api = useRef<ReturnType<typeof buildUnboxing> | null>(null);
+  const extra = {
+    sleeve: useRef<HTMLDivElement>(null),
+    record: useRef<HTMLDivElement>(null),
+    vspin: useRef<HTMLDivElement>(null),
+    shell: useRef<HTMLDivElement>(null),
+    reelA: useRef<HTMLDivElement>(null),
+    reelB: useRef<HTMLDivElement>(null),
+    fade: useRef<HTMLDivElement>(null),
+  };
+  const [style] = useState(() => useSettings.getState().unboxingStyle);
+  const api = useRef<Built | null>(null);
   const [u] = useState(caseUnit);
   const [holding, setHolding] = useState(false);
   const ready = useRef(false);
@@ -51,25 +63,33 @@ export function Unboxing({ onReveal }: { onReveal: () => void }) {
   const shown = track && frozen && track.id === frozen.id ? track : frozen;
 
   useLayoutEffect(() => {
-    const el = Object.fromEntries(Object.entries(refs).map(([k, r]) => [k, r.current])) as unknown as Record<keyof typeof refs, HTMLElement>;
-    if (Object.values(el).some((x) => !x)) return;
+    const opts = { u, intensity, speed, variant: run.variant, onReveal, onComplete: () => finishUnboxing(run.runId) };
+    const need = (...els: (HTMLElement | null)[]) => (els.every(Boolean) ? (els as HTMLElement[]) : null);
+    let a: typeof api.current = null;
+    const [overlay, rig, caption] = [refs.overlay.current, refs.rig.current, refs.caption.current];
+    if (style === "vinyl") {
+      const e = need(overlay, rig, extra.sleeve.current, extra.record.current, extra.vspin.current, caption);
+      if (e) a = buildVinyl({ overlay: e[0], rig: e[1], sleeve: e[2], record: e[3], spin: e[4], caption: e[5] }, opts);
+    } else if (style === "cassette") {
+      const e = need(overlay, rig, extra.shell.current, extra.reelA.current, extra.reelB.current, caption);
+      if (e) a = buildCassette({ overlay: e[0], rig: e[1], shell: e[2], reels: [e[3], e[4]], caption: e[5] }, opts);
+    } else if (style === "fade") {
+      const e = need(overlay, extra.fade.current, caption);
+      if (e) a = buildFade({ overlay: e[0], art: e[1], caption: e[2] }, opts);
+    } else {
+      const el = Object.fromEntries(Object.entries(refs).map(([k, r]) => [k, r.current])) as unknown as Record<keyof typeof refs, HTMLElement>;
+      if (!Object.values(el).some((x) => !x)) a = buildUnboxing(el, opts);
+    }
+    if (!a) return;
     let holdTimer: ReturnType<typeof setTimeout> | undefined;
-
-    const a = buildUnboxing(el, {
-      u,
-      intensity,
-      speed,
-      variant: run.variant,
-      onReveal,
-      onComplete: () => finishUnboxing(run.runId),
-    });
     api.current = a;
 
     // Pause at "hold" only if lyrics aren't ready yet; resume when they are (or after a cap).
-    a.timeline.addPause("hold", () => {
-      if (ready.current || skipped.current) return void a.timeline.play();
+    const built = a;
+    built.timeline.addPause("hold", () => {
+      if (ready.current || skipped.current) return void built.timeline.play();
       setHolding(true);
-      holdTimer = setTimeout(() => a.timeline.play(), MAX_HOLD_MS);
+      holdTimer = setTimeout(() => built.timeline.play(), MAX_HOLD_MS);
     });
     a.play();
 
@@ -115,11 +135,20 @@ export function Unboxing({ onReveal }: { onReveal: () => void }) {
       role="presentation"
     >
       <div className="unbox-light" />
-      <div className="ux-scene">
+      <div className={`ux-scene style-${style}`}>
         <div className="ux-rig" ref={refs.rig}>
-          <JewelCase ref={refs.jewelCase} lidRef={refs.lid} art={shown.artwork.large} title={title} artist={artist} album={shown.album} />
-          <Disc ref={refs.disc} spinRef={refs.spin} title={title} artist={artist} />
+          {style === "cd" && (
+            <>
+              <JewelCase ref={refs.jewelCase} lidRef={refs.lid} art={shown.artwork.large} title={title} artist={artist} album={shown.album} />
+              <Disc ref={refs.disc} spinRef={refs.spin} title={title} artist={artist} />
+            </>
+          )}
+          {style === "vinyl" && (
+            <VinylRig art={shown.artwork.large} title={title} artist={artist} sleeveRef={extra.sleeve} recordRef={extra.record} spinRef={extra.vspin} />
+          )}
+          {style === "cassette" && <CassetteRig ref={extra.shell} title={title} artist={artist} reelRefs={[extra.reelA, extra.reelB]} />}
         </div>
+        {style === "fade" && <FadeRig ref={extra.fade} art={shown.artwork.large} />}
       </div>
 
       <div className="unbox-caption" ref={refs.caption}>

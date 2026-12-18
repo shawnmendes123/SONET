@@ -14,6 +14,8 @@ export interface PollerEvents {
   onAuthLost: () => void;
   /** Spotify refused access for a reason re-signing won't fix (e.g. account not added to the app). */
   onBlocked?: (message: string) => void;
+  /** macOS: SONET needs Automation permission to read Spotify / Music. */
+  onPermission?: (message: string) => void;
 }
 
 /**

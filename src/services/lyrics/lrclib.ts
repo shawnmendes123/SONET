@@ -9,7 +9,7 @@ import type { LyricsProvider, ProviderResult } from "./provider";
  * No API key. Asks clients to identify themselves via `Lrclib-Client`.
  */
 const BASE = "https://lrclib.net/api";
-const CLIENT = "SONET v1.0.0 (https://github.com/shawnmendes123/sonet)";
+const CLIENT = `SONET v${__APP_VERSION__} (https://github.com/shawnmendes123/SONET)`;
 
 const Record = z.object({
   id: z.number(),

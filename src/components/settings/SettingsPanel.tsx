@@ -1,8 +1,16 @@
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { Check, RotateCcw, X } from "lucide-react";
+import { Check, Disc3, Disc, RotateCcw, Sparkles, X, Radio } from "lucide-react";
 import { getVersion } from "@tauri-apps/api/app";
 import { beginSpotifySetup, clientIdInUse, reloadLyrics, retryConnection, signOut, startLocal } from "../../app/controller";
+import { setFloating, setFloatingLocked, setWallpaper } from "../../app/features";
+import { togglePartyMode } from "../../app/modes";
+import { LANGUAGES, DEEPL_KEY } from "../../services/lyrics/translate";
+import { BUILT_IN_DISCORD_ID } from "../../services/discord";
+import { checkForUpdates } from "../../services/updates";
+import { wallpaper } from "../../services/platform/native";
+import { secureStore } from "../../services/platform";
+import type { UnboxingStyle } from "../../stores/settings";
 import { comboFromEvent, prettyCombo } from "../../hooks/useShortcuts";
 import { PROVIDERS } from "../../services/lyrics/engine";
 import { isTauri, openExternal, setLaunchOnStartup } from "../../services/platform";
@@ -12,7 +20,7 @@ import { DEFAULT_SHORTCUTS, useSettings, type ShortcutAction } from "../../store
 import type { FontId, ThemeId } from "../../types";
 import { Row, Segmented, Slider, Switch } from "./controls";
 
-const SECTIONS = ["Appearance", "Animation", "Lyrics", "Listening", "Application"] as const;
+const SECTIONS = ["Appearance", "Animation", "Lyrics", "Listening", "Extras", "Application"] as const;
 type Section = (typeof SECTIONS)[number];
 
 const THEMES: { id: ThemeId; name: string }[] = [
@@ -33,7 +41,17 @@ const SHORTCUT_LABELS: Record<ShortcutAction, string> = {
   openSettings: "Settings",
   lyricsLater: "Lyrics later (this song, 0.5 s)",
   lyricsEarlier: "Lyrics earlier (this song, 0.5 s)",
+  partyMode: "Party mode",
+  shareCard: "Lyric card",
+  floatingLyrics: "Floating lyrics",
 };
+
+const STYLES: { id: UnboxingStyle; name: string; icon: React.ReactNode }[] = [
+  { id: "cd", name: "CD", icon: <Disc size={18} strokeWidth={1.5} /> },
+  { id: "vinyl", name: "Vinyl", icon: <Disc3 size={18} strokeWidth={1.5} /> },
+  { id: "cassette", name: "Cassette", icon: <Radio size={18} strokeWidth={1.5} /> },
+  { id: "fade", name: "Fade", icon: <Sparkles size={18} strokeWidth={1.5} /> },
+];
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -79,6 +97,7 @@ export function SettingsPanel() {
             {section === "Animation" && <Animation />}
             {section === "Lyrics" && <Lyrics />}
             {section === "Listening" && <Listening />}
+            {section === "Extras" && <Extras />}
             {section === "Application" && <Application />}
           </div>
         </div>
@@ -139,9 +158,24 @@ function Animation() {
   const s = useSettings();
   return (
     <>
-      <Row label="CD unboxing" hint="Plays when a new song starts. Click or press Esc to skip.">
-        <Switch label="CD unboxing" checked={s.unboxing} onChange={(v) => s.set("unboxing", v)} />
+      <Row label="Unboxing" hint="Plays when a new song starts. Click or press Esc to skip.">
+        <Switch label="Unboxing" checked={s.unboxing} onChange={(v) => s.set("unboxing", v)} />
       </Row>
+      <Row label="Style">
+        <div className="styles">
+          {STYLES.map((st) => (
+            <button key={st.id} className={`style-chip ${s.unboxingStyle === st.id ? "on" : ""}`} onClick={() => s.set("unboxingStyle", st.id)} disabled={!s.unboxing}>
+              {st.icon}
+              <span>{st.name}</span>
+            </button>
+          ))}
+        </div>
+      </Row>
+      <div className="s-actions">
+        <button className="pill pill-ghost small" disabled={!s.unboxing} onClick={() => replayUnboxing()}>
+          Play it now
+        </button>
+      </div>
       <Row label="Animation intensity" hint="Depth and rotation of the unboxing.">
         <Slider label="Animation intensity" value={s.animationIntensity} min={0.2} max={1} step={0.05} onChange={(v) => s.set("animationIntensity", v)} format={pct} />
       </Row>
@@ -186,6 +220,28 @@ function Lyrics() {
           )}
         </div>
       </Row>
+      <Row label="Romanised lyrics" hint="Hindi, Punjabi, Korean, Japanese kana, Russian and Greek in Latin letters. Works offline.">
+        <Segmented
+          value={s.romanize}
+          onChange={(v) => s.set("romanize", v)}
+          options={[
+            { value: "off", label: "Off" },
+            { value: "below", label: "Below" },
+            { value: "replace", label: "Instead" },
+          ]}
+        />
+      </Row>
+      <Row label="Translate to" hint="Shows a translation under each line. The lyric text is sent to the translation service.">
+        <select className="select" value={s.translateTo} onChange={(e) => s.set("translateTo", e.target.value)} aria-label="Translate to">
+          <option value="off">Off</option>
+          {LANGUAGES.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      </Row>
+      {s.translateTo !== "off" && <TranslationService />}
       <Row label="Automatic lyrics" hint="Fetch lyrics whenever the song changes.">
         <Switch label="Automatic lyrics" checked={s.autoLyrics} onChange={(v) => s.set("autoLyrics", v)} />
       </Row>
@@ -222,7 +278,7 @@ function Listening() {
 
   return (
     <>
-      <Row label="Listen to" hint="This PC needs no login. Spotify account follows your phone and speakers (Premium).">
+      <Row label="Listen to" hint="This computer needs no login. Spotify account follows your phone and speakers (Premium).">
         <Segmented
           value={spotify ? "spotify" : "local"}
           onChange={(v) => {
@@ -233,7 +289,7 @@ function Listening() {
             }
           }}
           options={[
-            ...(localAvailable ? [{ value: "local" as const, label: "This PC" }] : []),
+            ...(localAvailable ? [{ value: "local" as const, label: "This computer" }] : []),
             { value: "spotify" as const, label: "Spotify account" },
           ]}
         />
@@ -241,7 +297,7 @@ function Listening() {
       <Row label="Status">
         <span className={`status ${auth === "connected" ? "" : "off"}`}>
           <span className="dot" />
-          {auth !== "connected" ? "Not connected" : spotify ? "Connected to Spotify." : `Listening on this PC${device ? ` · ${device}` : ""}`}
+          {auth !== "connected" ? "Not connected" : spotify ? "Connected to Spotify." : `Listening on this computer${device ? ` · ${device}` : ""}`}
         </span>
       </Row>
 
@@ -279,15 +335,15 @@ function Listening() {
           </div>
           <p className="s-fine">
             Disconnecting removes your Spotify credentials from this computer's secure keychain
-            {localAvailable ? " and switches SONET back to listening on this PC" : ""}.
+            {localAvailable ? " and switches SONET back to listening on this computer" : ""}.
           </p>
         </>
       )}
 
       {!spotify && (
         <p className="s-fine">
-          SONET reads the song, artist, artwork and position that your music app shares with Windows. Nothing leaves this computer except
-          the song details sent to LRCLIB to find lyrics.
+          SONET reads the song, artist, artwork and position from your music app ({/Mac/.test(navigator.userAgent) ? "Spotify or Apple Music, with your permission" : "anything that shows in Windows' media controls"}). Nothing
+          leaves this computer except the song details sent to LRCLIB to find lyrics.
         </p>
       )}
     </>
@@ -341,6 +397,14 @@ function Application() {
       <Row label="Mini-player always on top">
         <Switch label="Mini-player always on top" checked={s.miniAlwaysOnTop} onChange={(v) => s.set("miniAlwaysOnTop", v)} />
       </Row>
+      <Row label="Automatic updates" hint="SONET checks GitHub for a new version when it starts and asks before installing.">
+        <Switch label="Automatic updates" checked={s.autoUpdate} onChange={(v) => s.set("autoUpdate", v)} />
+      </Row>
+      <div className="s-actions">
+        <button className="pill pill-ghost small" onClick={() => void checkForUpdates(true)}>
+          Check for updates
+        </button>
+      </div>
 
       <div className="s-sub">Keyboard shortcuts</div>
       {(Object.keys(SHORTCUT_LABELS) as ShortcutAction[]).map((a) => (
@@ -365,6 +429,169 @@ function Application() {
         </button>
       </div>
       <p className="s-fine">SONET {version} · Music, Made Visible.</p>
+    </>
+  );
+}
+
+function replayUnboxing() {
+  const st = useApp.getState();
+  const track = st.snapshot?.kind === "active" ? st.snapshot.track : null;
+  if (!track) return st.toast("Play a song first.");
+  st.patch({ settingsOpen: false, unboxing: { trackId: track.id, variant: "initial", runId: Date.now() } });
+}
+
+function TranslationService() {
+  const s = useSettings();
+  const [key, setKey] = useState("");
+  const [saved, setSaved] = useState<boolean | null>(null);
+  useEffect(() => {
+    void secureStore.get(DEEPL_KEY).then((k) => setSaved(!!k)).catch(() => setSaved(false));
+  }, []);
+  return (
+    <>
+      <Row label="Translation service" hint={s.translateProvider === "mymemory" ? "Free, no account. Covers a few songs a day." : "Your own free DeepL key: 500,000 characters a month."}>
+        <Segmented
+          value={s.translateProvider}
+          onChange={(v) => {
+            s.set("translateProvider", v);
+            reloadLyrics();
+          }}
+          options={[
+            { value: "mymemory", label: "MyMemory" },
+            { value: "deepl", label: "DeepL" },
+          ]}
+        />
+      </Row>
+      {s.translateProvider === "deepl" && (
+        <Row
+          label="DeepL key"
+          hint={
+            <>
+              Stored in your system keychain.{" "}
+              <span className="link" onClick={() => void openExternal("https://www.deepl.com/pro-api")}>
+                Get a free key
+              </span>
+            </>
+          }
+        >
+          <div className="keyfield">
+            <input
+              type="password"
+              className="input"
+              placeholder={saved ? "Saved — paste to replace" : "Paste your key"}
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              aria-label="DeepL key"
+            />
+            <button
+              className="pill pill-ghost tiny"
+              disabled={!key.trim()}
+              onClick={() =>
+                void secureStore.set(DEEPL_KEY, key.trim()).then(() => {
+                  setKey("");
+                  setSaved(true);
+                  reloadLyrics();
+                  useApp.getState().toast("DeepL key saved.");
+                })
+              }
+            >
+              Save
+            </button>
+            {saved && (
+              <button className="pill pill-ghost tiny danger" onClick={() => void secureStore.delete(DEEPL_KEY).then(() => setSaved(false))}>
+                Remove
+              </button>
+            )}
+          </div>
+        </Row>
+      )}
+    </>
+  );
+}
+
+function Extras() {
+  const s = useSettings();
+  const [wallOk, setWallOk] = useState(false);
+  useEffect(() => {
+    void wallpaper.supported().then(setWallOk);
+  }, []);
+  const builtInDiscord = !!BUILT_IN_DISCORD_ID;
+
+  return (
+    <>
+      <div className="s-sub">Floating lyrics</div>
+      <Row label="Floating lyrics" hint="A see-through lyrics bar that stays above your other windows.">
+        <Switch label="Floating lyrics" checked={s.floating} onChange={(v) => void setFloating(v)} />
+      </Row>
+      <Row label="Click-through" hint="On: clicks pass through the bar. Turn off to move or resize it. Also in the tray icon menu.">
+        <Switch label="Click-through" checked={s.floatingLocked} onChange={(v) => void setFloatingLocked(v)} />
+      </Row>
+      <Row label="Text size">
+        <Slider label="Floating lyrics size" value={s.floatingScale} min={0.6} max={2} step={0.05} onChange={(v) => s.set("floatingScale", v)} format={pct} />
+      </Row>
+
+      <div className="s-sub">Live wallpaper</div>
+      <Row label="Lyrics as your wallpaper" hint={wallOk ? "The album-lit room and lyrics sit behind your desktop icons." : "Available on Windows."}>
+        <Switch label="Live wallpaper" checked={s.wallpaper} onChange={(v) => void setWallpaper(v)} />
+      </Row>
+
+      <div className="s-sub">Party mode</div>
+      <Row label="Huge lyrics for a TV or projector" hint="Full screen, current line front and centre. Esc to leave.">
+        <button className="pill pill-ghost small" onClick={() => void togglePartyMode()}>
+          Start party mode
+        </button>
+      </Row>
+
+      <div className="s-sub">Your SONET</div>
+      <Row label="Keep listening history" hint="Stays on this computer. Powers your weekly and monthly recaps.">
+        <Switch label="Keep listening history" checked={s.history} onChange={(v) => s.set("history", v)} />
+      </Row>
+      <div className="s-actions">
+        <button className="pill pill-ghost small" onClick={() => useApp.getState().patch({ settingsOpen: false, recapOpen: true })}>
+          Open recap
+        </button>
+      </div>
+
+      <div className="s-sub">Discord</div>
+      <Row label="Show on Discord" hint="“Listening to SONET” with the song on your Discord profile. Needs the Discord desktop app.">
+        <Switch
+          label="Show on Discord"
+          checked={s.discord}
+          onChange={(v) => {
+            if (v && !builtInDiscord && !s.discordAppId.trim()) {
+              useApp.getState().toast("Add a Discord Application ID below first.", "warn");
+              return;
+            }
+            s.set("discord", v);
+          }}
+        />
+      </Row>
+      <Row label="Include the current lyric">
+        <Switch label="Include the current lyric" checked={s.discordShowLyric} onChange={(v) => s.set("discordShowLyric", v)} />
+      </Row>
+      {!builtInDiscord && (
+        <Row
+          label="Discord Application ID"
+          hint={
+            <>
+              Create a free app named SONET at{" "}
+              <span className="link" onClick={() => void openExternal("https://discord.com/developers/applications")}>
+                discord.com/developers
+              </span>{" "}
+              and paste its Application ID.
+            </>
+          }
+        >
+          <input
+            className="input mono"
+            inputMode="numeric"
+            placeholder="e.g. 1234567890123456789"
+            value={s.discordAppId}
+            onChange={(e) => s.set("discordAppId", e.target.value.replace(/\D/g, ""))}
+            aria-label="Discord Application ID"
+          />
+        </Row>
+      )}
     </>
   );
 }

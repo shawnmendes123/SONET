@@ -60,6 +60,16 @@ const paper = enhanced([
   [42400, "Some things paper only knows"],
 ]);
 
+// Original placeholder lyrics in Hindi, for checking romanised / translated lines.
+const roshni = `[00:00.00]
+[00:04.00]रात की रोशनी में
+[00:08.50]तेरा नाम लिखा है
+[00:13.00]हवा में खुशबू है
+[00:17.50]दिल ने सब कहा है
+[00:22.00]
+[00:26.00]चलो आज फिर से
+[00:30.50]सपनों में मिलते हैं`;
+
 const SONGS: DemoSong[] = [
   {
     id: "demo-glass",
@@ -126,6 +136,32 @@ const SONGS: DemoSong[] = [
       c.fillStyle = "#1d1a17";
       c.font = `700 ${s * 0.06}px sans-serif`;
       c.fillText("LOW ORBIT", s * 0.12, s * 0.14);
+    },
+  },
+  {
+    id: "demo-roshni",
+    name: "Roshni",
+    artists: ["Aasmaan"],
+    album: "Raat",
+    durationMs: 150_000,
+    url: null,
+    explicit: false,
+    trackNumber: 2,
+    releaseYear: "2026",
+    lrc: roshni,
+    art: (c, s) => {
+      const g = c.createLinearGradient(0, 0, s, s);
+      g.addColorStop(0, "#2b0f0a");
+      g.addColorStop(0.5, "#c2491d");
+      g.addColorStop(1, "#f5c26b");
+      c.fillStyle = g;
+      c.fillRect(0, 0, s, s);
+      c.fillStyle = "rgba(255,240,210,.92)";
+      for (let i = 0; i < 9; i++) {
+        c.beginPath();
+        c.arc(s * (0.15 + 0.09 * i), s * (0.3 + 0.05 * Math.sin(i)), s * 0.012, 0, Math.PI * 2);
+        c.fill();
+      }
     },
   },
   {

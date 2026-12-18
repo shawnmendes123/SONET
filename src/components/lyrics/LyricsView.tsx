@@ -1,7 +1,9 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { activeIndex } from "../../services/lyrics/lrc";
 import { clock } from "../../services/synchronization/clock";
-import { prefersReducedMotion } from "../../stores/settings";
+import { prefersReducedMotion, useSettings } from "../../stores/settings";
+import { useApp } from "../../stores/app";
+import { lineParts } from "../../services/lyrics/extras";
 import type { LyricLine } from "../../types";
 
 /** Lines advance a hair early so the spring lands on the beat. */
@@ -20,7 +22,11 @@ interface Props {
   lines: LyricLine[];
   /** Word-level highlighting — only when the provider supplied real word stamps. */
   wordTiming: boolean;
-  variant?: "main" | "ambient";
+  variant?: "main" | "ambient" | "wallpaper";
+  /** Click a line to jump the song there. */
+  onSeek?: (index: number) => void;
+  /** Right-click a line to make a lyric card from it. */
+  onShare?: (index: number) => void;
 }
 
 /**
@@ -29,7 +35,9 @@ interface Props {
  * column flows rather than jumps. Positions come from the PlaybackClock
  * (actual Spotify position), read every animation frame.
  */
-export const LyricsView = memo(function LyricsView({ lines, wordTiming, variant = "main" }: Props) {
+export const LyricsView = memo(function LyricsView({ lines, wordTiming, variant = "main", onSeek, onShare }: Props) {
+  const extras = useApp((s) => s.extras);
+  const romanize = useSettings((s) => s.romanize);
   const viewport = useRef<HTMLDivElement>(null);
   const els = useRef<(HTMLDivElement | null)[]>([]);
   const springs = useRef<Spring[]>([]);
@@ -85,7 +93,7 @@ export const LyricsView = memo(function LyricsView({ lines, wordTiming, variant 
     void document.fonts?.ready.then(measure);
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lines]);
+  }, [lines, extras, romanize]);
 
   // Seeks / track changes: snap the column instead of cascading through it.
   useEffect(
@@ -189,7 +197,7 @@ export const LyricsView = memo(function LyricsView({ lines, wordTiming, variant 
   }, [lines]);
 
   return (
-    <div ref={viewport} className={`lyrics ${variant} ${browsing ? "browsing" : ""}`}>
+    <div ref={viewport} className={`lyrics ${variant} ${browsing ? "browsing" : ""} ${onSeek ? "seekable" : ""}`}>
       <div className="lyrics-track">
         {lines.map((line, i) => {
           const rel = active < 0 ? i + 1 : i - active;
@@ -203,10 +211,20 @@ export const LyricsView = memo(function LyricsView({ lines, wordTiming, variant 
               }}
               className={`lyric ${line.kind} ${state} ${hidden ? "far" : ""}`}
               style={{ "--d": Math.min(Math.abs(rel), 5) } as React.CSSProperties}
+              onClick={onSeek && line.kind === "line" ? () => onSeek(i) : undefined}
+              onContextMenu={
+                onShare && line.kind === "line"
+                  ? (e) => {
+                      e.preventDefault();
+                      onShare(i);
+                    }
+                  : undefined
+              }
             >
               {line.kind === "line" ? (
+                <>
                 <span className="lyric-body">
-                  {wordTiming && line.words ? (
+                  {wordTiming && line.words && !(romanize === "replace" && extras?.roman?.[i]) ? (
                     line.words.map((w, j) => (
                       <span key={j} className="w">
                         {w.text}
@@ -214,9 +232,15 @@ export const LyricsView = memo(function LyricsView({ lines, wordTiming, variant 
                       </span>
                     ))
                   ) : (
-                    line.text
+                    lineParts(i, line.text, extras, romanize).main
                   )}
                 </span>
+                {lineParts(i, line.text, extras, romanize).subs.map((sub, k) => (
+                  <span key={k} className="lyric-sub">
+                    {sub}
+                  </span>
+                ))}
+                </>
               ) : (
                 <span className="dots" aria-label="Instrumental">
                   <i />

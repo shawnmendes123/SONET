@@ -1,6 +1,7 @@
 import { useEffect } from "react";
-import { nudgeLyrics, stepLyric, togglePlay } from "../app/controller";
-import { exitAmbient, openSettings, toggleAmbient, toggleMini } from "../app/modes";
+import { nudgeLyrics, openShare, stepLyric, togglePlay } from "../app/controller";
+import { exitAmbient, openSettings, toggleAmbient, toggleMini, togglePartyMode } from "../app/modes";
+import { toggleFloating } from "../app/features";
 import { useApp } from "../stores/app";
 import { useSettings, type ShortcutAction } from "../stores/settings";
 
@@ -36,6 +37,9 @@ const ACTIONS: Record<ShortcutAction, () => void> = {
   openSettings: () => openSettings(),
   lyricsLater: () => nudgeLyrics(-500),
   lyricsEarlier: () => nudgeLyrics(500),
+  partyMode: () => void togglePartyMode(),
+  shareCard: () => openShare(),
+  floatingLyrics: () => void toggleFloating(),
 };
 
 /** Window-level shortcuts. Never fire inside text inputs or while rebinding. */
@@ -48,8 +52,10 @@ export function useShortcuts() {
 
       if (e.key === "Escape") {
         const s = useApp.getState();
+        if (s.share) return useApp.getState().patch({ share: null });
+        if (s.recapOpen) return useApp.getState().patch({ recapOpen: false });
         if (s.settingsOpen) return useApp.getState().patch({ settingsOpen: false });
-        if (s.mode === "ambient") return exitAmbient();
+        if (s.mode === "ambient" || s.mode === "party") return exitAmbient();
         return;
       }
 
@@ -58,7 +64,8 @@ export function useShortcuts() {
       const map = useSettings.getState().shortcuts;
       const action = (Object.keys(map) as ShortcutAction[]).find((a) => map[a] === combo);
       if (!action) return;
-      if (useApp.getState().settingsOpen && action !== "openSettings") return;
+      const st = useApp.getState();
+      if ((st.settingsOpen && action !== "openSettings") || st.share || st.recapOpen) return;
       // Keyboard users who tabbed to a button keep native Space-to-activate;
       // after a mouse click, Space means play/pause, not "click that again".
       if (combo === "Space" && t?.closest("button") && t.matches(":focus-visible")) return;

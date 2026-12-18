@@ -75,7 +75,7 @@ export async function loadLyrics(track: Track, providerId: string, signal: Abort
   if (r.synced && isSyncedLrc(r.synced)) {
     const doc = parseLrc(r.synced, track.durationMs);
     if (doc.lines.some((l) => l.kind === "line"))
-      return { status: "synced", trackId: track.id, doc, source: source(r.id), approximate: !!r.approximate, rough: !!r.rough };
+      return { status: "synced", trackId: track.id, doc, source: source(r.id), approximate: !!r.approximate, rough: !!r.rough, raw: r.synced };
   }
   if (r.plain) return { status: "plain", trackId: track.id, text: r.plain, source: source(r.id) };
   return { status: "unavailable", trackId: track.id, reason: "not-found" };
