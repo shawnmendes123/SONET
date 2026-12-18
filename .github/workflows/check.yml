@@ -15,7 +15,7 @@ jobs:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
         with:
@@ -27,10 +27,12 @@ jobs:
         shell: bash
         working-directory: src-tauri
         run: |
+          set +e
           set -o pipefail
           status=0
           cargo check --message-format short 2>&1 | tee ../check.txt || status=1
           if [ $status -eq 0 ]; then cargo test --message-format short 2>&1 | tee -a ../check.txt || status=1; fi
           # Surface compiler errors as annotations, readable without signing in.
           grep -E "(error|warning)(\[[A-Z0-9]+\])?: |panicked|FAILED" ../check.txt | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+          grep -E "test result:|Finished" ../check.txt | while IFS= read -r line; do echo "::notice::$line"; done
           exit $status
