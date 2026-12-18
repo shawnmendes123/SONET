@@ -111,10 +111,10 @@ function Choose({ onSpotify }: { onSpotify: () => void }) {
             This computer <span className="badge">Instant</span>
           </span>
           <span className="choice-body">
-            No login. Follows whatever's playing on this PC: Spotify, Apple Music, YouTube Music and more. Works with free Spotify too.
+            No login. Follows what's playing on this computer: Spotify, Apple Music{/Mac/.test(navigator.userAgent) ? "" : ", YouTube Music and more"}. Works with free Spotify too.
           </span>
           <span className="choice-cta">
-            {localAvailable ? "Start listening" : "Available on Windows"} <ArrowRight size={14} />
+            {localAvailable ? "Start listening" : "Available on Windows and Mac"} <ArrowRight size={14} />
           </span>
         </button>
         <button className="choice" onClick={onSpotify}>

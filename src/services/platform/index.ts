@@ -77,3 +77,9 @@ export async function onTauriEvent(name: string, cb: () => void): Promise<() => 
   const { listen } = await import("@tauri-apps/api/event");
   return listen(name, cb);
 }
+
+export async function onTauriPayload<T>(name: string, cb: (payload: T) => void): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<T>(name, (e) => cb(e.payload));
+}

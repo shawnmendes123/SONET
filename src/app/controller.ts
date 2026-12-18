@@ -15,6 +15,9 @@ import { isCachedNow, loadLyrics } from "../services/lyrics/engine";
 import { LocalSource, localSupported } from "../services/local/source";
 import { extractPalette } from "../services/artwork/palette";
 import { activeIndex } from "../services/lyrics/lrc";
+import { startFeatures, sampleHistory } from "./features";
+import { plainFromLrc, shiftLrc } from "../services/lyrics/publish";
+import { publishToLrclib } from "../services/platform/native";
 import type { PlaybackSnapshot, Track } from "../types";
 
 const app = () => useApp.getState();
@@ -44,6 +47,11 @@ const events = {
     if (app().net !== net) app().patch({ net });
   },
   onAuthLost: () => void signOut("Your Spotify session expired. Reconnect to continue."),
+  onPermission: (message: string) => {
+    if (app().needsAutomation) return;
+    app().patch({ needsAutomation: true });
+    app().toast(message, "warn");
+  },
   onBlocked: (message: string) =>
     app().toast(
       /registered|developer\.spotify/i.test(message)
@@ -62,6 +70,7 @@ let booted = false;
 export async function boot() {
   if (booted) return;
   booted = true;
+  startFeatures();
   applyOffset();
   useSettings.subscribe(applyOffset);
   useApp.subscribe((s, prev) => {
@@ -238,6 +247,7 @@ let lyricsAbort: AbortController | null = null;
 
 function handleSnapshot(snap: PlaybackSnapshot, rttMs: number) {
   if (snap.kind === "idle" || !snap.track) {
+    sampleHistory(snap);
     clock.stop();
     app().patch({ snapshot: snap });
     return;
@@ -253,6 +263,7 @@ function handleSnapshot(snap: PlaybackSnapshot, rttMs: number) {
 
   const prev = app().snapshot;
   if (!sameSnapshot(prev, snap)) app().patch({ snapshot: snap });
+  sampleHistory(snap);
 
   if (snap.track.id !== lastTrackId) {
     lastTrackId = snap.track.id;
@@ -476,4 +487,51 @@ export function cycleRepeat() {
     () => player.repeat(next),
     () => app().patch({ snapshot: { ...snap, repeat: next } })
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* Sharing                                                              */
+/* ------------------------------------------------------------------ */
+
+/** Open the lyric-card sheet, starting from the line being sung (or the given lines). */
+export function openShare(lines?: number[]) {
+  const l = app().lyrics;
+  if (l.status !== "synced") {
+    app().toast("Lyric cards need synced lyrics for this song.", "warn");
+    return;
+  }
+  let pick = lines;
+  if (!pick) {
+    const all = l.doc.lines;
+    let i = Math.max(0, activeIndex(all, clock.read()));
+    while (i < all.length && all[i].kind !== "line") i++;
+    if (i >= all.length) i = all.findIndex((x) => x.kind === "line");
+    pick = [Math.max(0, i)];
+  }
+  app().patch({ share: { lines: pick } });
+}
+
+/** True when this song's fix can be offered to LRCLIB. */
+export function canShareFix() {
+  const l = app().lyrics;
+  const snap = app().snapshot;
+  const t = snap?.kind === "active" ? snap.track : null;
+  return l.status === "synced" && !!l.raw && !l.rough && l.source.provider === "lrclib" && songOffset() !== 0 && !!t && t.durationMs > 0;
+}
+
+/** Publish this song's corrected timing to LRCLIB for everyone. */
+export async function shareTimingFix() {
+  const l = app().lyrics;
+  const snap = app().snapshot;
+  const t = snap?.kind === "active" ? snap.track : null;
+  if (!canShareFix() || l.status !== "synced" || !l.raw || !t) return;
+  const synced = shiftLrc(l.raw, songOffset());
+  await publishToLrclib({
+    trackName: t.name,
+    artistName: t.artists.join(", "),
+    albumName: t.album,
+    duration: Math.round(t.durationMs / 1000),
+    plainLyrics: plainFromLrc(l.raw),
+    syncedLyrics: synced,
+  });
 }

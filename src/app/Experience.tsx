@@ -3,12 +3,15 @@ import { AnimatePresence, motion } from "motion/react";
 import { Minimize, Minus, Plus } from "lucide-react";
 import { currentTrack, useApp } from "../stores/app";
 import { useSettings } from "../stores/settings";
-import { exitAmbient, openSettings, toggleAmbient, toggleMini } from "./modes";
+import { exitAmbient, openSettings, toggleAmbient, toggleMini, togglePartyMode } from "./modes";
 import { TitleBar } from "../components/navigation/TitleBar";
 import { LyricsStage } from "../components/lyrics/LyricsStage";
 import { PlayerBar } from "../components/player/PlayerBar";
 import { Unboxing } from "../components/cd/Unboxing";
 import { MiniPlayer } from "../components/mini/MiniPlayer";
+import { PartyMode } from "../components/party/PartyMode";
+import { openShare } from "./controller";
+import { toggleFloating } from "./features";
 
 /** The connected app: main lyrics view, ambient installation or mini-player. */
 export function Experience() {
@@ -28,13 +31,21 @@ export function Experience() {
     <>
       {mode === "main" ? (
         <div className="main">
-          <TitleBar onAmbient={() => void toggleAmbient()} onMini={() => void toggleMini()} onSettings={() => openSettings()} />
+          <TitleBar
+            onAmbient={() => void toggleAmbient()}
+            onMini={() => void toggleMini()}
+            onSettings={() => openSettings()}
+            onRecap={() => useApp.getState().patch({ recapOpen: true })}
+            onParty={() => void togglePartyMode()}
+          />
           <section className={`stage ${hidden ? "veiled" : "revealed"}`}>
             <NowHeader />
             <LyricsStage />
           </section>
-          <PlayerBar onAmbient={() => void toggleAmbient()} />
+          <PlayerBar onAmbient={() => void toggleAmbient()} onShare={() => openShare()} onFloating={() => void toggleFloating()} />
         </div>
+      ) : mode === "party" ? (
+        <PartyMode />
       ) : (
         <AmbientMode hidden={hidden} />
       )}

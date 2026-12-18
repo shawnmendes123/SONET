@@ -10,7 +10,10 @@ export type ShortcutAction =
   | "toggleMini"
   | "openSettings"
   | "lyricsLater"
-  | "lyricsEarlier";
+  | "lyricsEarlier"
+  | "partyMode"
+  | "shareCard"
+  | "floatingLyrics";
 
 export const DEFAULT_SHORTCUTS: Record<ShortcutAction, string> = {
   playPause: "Space",
@@ -21,7 +24,20 @@ export const DEFAULT_SHORTCUTS: Record<ShortcutAction, string> = {
   openSettings: "Mod+,",
   lyricsLater: "[",
   lyricsEarlier: "]",
+  partyMode: "Mod+Shift+P",
+  shareCard: "Mod+S",
+  floatingLyrics: "Mod+Shift+L",
 };
+
+export type UnboxingStyle = "cd" | "vinyl" | "cassette" | "fade";
+export type RomanizeMode = "off" | "below" | "replace";
+export type TranslateProvider = "mymemory" | "deepl";
+export interface WindowGeometry {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 export interface Settings {
   onboarded: boolean;
@@ -41,6 +57,7 @@ export interface Settings {
 
   // Animation
   unboxing: boolean;
+  unboxingStyle: UnboxingStyle;
   animationIntensity: number; // 0–1 (depth / rotation amplitude)
   transitionSpeed: number; // 0.6–1.6 (time scale)
   reducedMotion: "system" | "on" | "off";
@@ -51,11 +68,28 @@ export interface Settings {
   trackOffsets: Record<string, number>;
   autoLyrics: boolean;
   provider: string;
+  /** Show non-Latin lyrics in Latin letters. */
+  romanize: RomanizeMode;
+  /** Target language code for translations, or "off". */
+  translateTo: string;
+  translateProvider: TranslateProvider;
+
+  // Extras
+  floating: boolean;
+  floatingLocked: boolean;
+  floatingGeometry: WindowGeometry | null;
+  floatingScale: number;
+  wallpaper: boolean;
+  discord: boolean;
+  discordAppId: string;
+  discordShowLyric: boolean;
+  history: boolean;
 
   // Application
   launchOnStartup: boolean;
   minimizeToTray: boolean;
   miniAlwaysOnTop: boolean;
+  autoUpdate: boolean;
   shortcuts: Record<ShortcutAction, string>;
 }
 
@@ -72,6 +106,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lyricSpacing: 1,
   ambientLyricSize: 1.25,
   unboxing: true,
+  unboxingStyle: "cd",
   animationIntensity: 0.8,
   transitionSpeed: 1,
   reducedMotion: "system",
@@ -79,9 +114,22 @@ export const DEFAULT_SETTINGS: Settings = {
   trackOffsets: {},
   autoLyrics: true,
   provider: "lrclib",
+  romanize: "off",
+  translateTo: "off",
+  translateProvider: "mymemory",
+  floating: false,
+  floatingLocked: true,
+  floatingGeometry: null,
+  floatingScale: 1,
+  wallpaper: false,
+  discord: false,
+  discordAppId: "",
+  discordShowLyric: true,
+  history: true,
   launchOnStartup: false,
   minimizeToTray: false,
   miniAlwaysOnTop: true,
+  autoUpdate: true,
   shortcuts: DEFAULT_SHORTCUTS,
 };
 
@@ -101,7 +149,7 @@ export const useSettings = create<SettingsStore>()(
     }),
     {
       name: "sonet.settings",
-      version: 2,
+      version: 3,
       // v2: themes are much more present; bring old defaults up to the new ones.
       migrate: (persisted, from) => {
         const p = (persisted ?? {}) as Partial<Settings>;

@@ -1,4 +1,5 @@
-import { Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume1, Volume2, VolumeX, Expand } from "lucide-react";
+import { Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume1, Volume2, VolumeX, Expand, Share2, Captions } from "lucide-react";
+import { useSettings } from "../../stores/settings";
 import { cycleRepeat, nextTrack, previousTrack, setVolume, togglePlay, toggleShuffle } from "../../app/controller";
 import { currentTrack, useApp } from "../../stores/app";
 import { DiscO } from "../branding/Wordmark";
@@ -6,7 +7,9 @@ import { Progress } from "./Progress";
 
 const I = { size: 17, strokeWidth: 1.6 };
 
-export function PlayerBar({ onAmbient }: { onAmbient: () => void }) {
+export function PlayerBar({ onAmbient, onShare, onFloating }: { onAmbient: () => void; onShare: () => void; onFloating: () => void }) {
+  const floating = useSettings((s) => s.floating);
+  const synced = useApp((s) => s.lyrics.status === "synced");
   const snap = useApp((s) => s.snapshot);
   const track = useApp(currentTrack);
   const allowed = useApp((s) => s.controlsAllowed) !== false;
@@ -26,7 +29,7 @@ export function PlayerBar({ onAmbient }: { onAmbient: () => void }) {
         </div>
         <div className="pb-meta">
           <div className="pb-title">{track?.name ?? "Nothing playing"}</div>
-          <div className="pb-artist">{track ? track.artists.join(", ") : "Spotify"}</div>
+          <div className="pb-artist">{track ? track.artists.join(", ") : local ? "Your music app" : "Spotify"}</div>
         </div>
       </div>
 
@@ -85,6 +88,12 @@ export function PlayerBar({ onAmbient }: { onAmbient: () => void }) {
             />
           </div>
         )}
+        <button className="icon-btn" onClick={onShare} disabled={!synced} aria-label="Make a lyric card" title="Lyric card (Ctrl+S) · or right-click any line">
+          <Share2 {...I} size={16} />
+        </button>
+        <button className="icon-btn" data-active={floating} onClick={onFloating} aria-label="Floating lyrics" title="Floating lyrics (Ctrl+Shift+L)">
+          <Captions {...I} size={16} />
+        </button>
         <button className="icon-btn" onClick={onAmbient} aria-label="Ambient mode" title="Ambient mode (Ctrl+Shift+F)">
           <Expand {...I} size={16} />
         </button>

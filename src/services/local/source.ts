@@ -26,7 +26,8 @@ interface MediaSnapshot {
   artwork: string | null;
 }
 
-export const LOCAL_POLL_MS = 300;
+/** Windows answers in microseconds; macOS asks the app via AppleScript, so poll gentler there. */
+export const LOCAL_POLL_MS = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent) ? 750 : 300;
 const ART_RETRIES = 15;
 
 export async function localSupported(): Promise<boolean> {
@@ -41,7 +42,7 @@ export async function localSupported(): Promise<boolean> {
 export function prettyApp(id: string) {
   const s = id.toLowerCase();
   if (s.includes("spotify")) return "Spotify";
-  if (s.includes("applemusic") || s.includes("apple music")) return "Apple Music";
+  if (s.includes("applemusic") || s.includes("apple music") || s === "music") return "Apple Music";
   if (s.includes("chrome")) return "Chrome";
   if (s.includes("msedge")) return "Edge";
   if (s.includes("firefox")) return "Firefox";
@@ -110,7 +111,9 @@ export class LocalSource {
         this.ev.onSnapshot(this.toSnapshot(m, wantArt), 0);
       }
     } catch (e) {
-      console.warn("SONET: media session read failed", (e as Error)?.message ?? e);
+      const msg = String((e as Error)?.message ?? e);
+      console.warn("SONET: media session read failed", msg);
+      if (/Automation permission/.test(msg)) this.ev.onPermission?.(msg);
     } finally {
       this.busy = false;
     }

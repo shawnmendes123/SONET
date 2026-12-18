@@ -1,4 +1,4 @@
-import { Minus, PictureInPicture2, Settings2, Square, X, Maximize } from "lucide-react";
+import { Minus, PictureInPicture2, Settings2, Square, X, Maximize, ChartColumn, PartyPopper } from "lucide-react";
 import { appWindow } from "../../services/platform/window";
 import { useApp } from "../../stores/app";
 import { Wordmark } from "../branding/Wordmark";
@@ -6,7 +6,19 @@ import { Wordmark } from "../branding/Wordmark";
 const I = { size: 16, strokeWidth: 1.6 };
 
 /** Custom, drag-enabled window chrome. Double-click maximises. */
-export function TitleBar({ onAmbient, onMini, onSettings }: { onAmbient: () => void; onMini: () => void; onSettings: () => void }) {
+export function TitleBar({
+  onAmbient,
+  onMini,
+  onSettings,
+  onRecap,
+  onParty,
+}: {
+  onAmbient: () => void;
+  onMini: () => void;
+  onSettings: () => void;
+  onRecap: () => void;
+  onParty: () => void;
+}) {
   const auth = useApp((s) => s.auth);
   const net = useApp((s) => s.net);
   const device = useApp((s) => (s.snapshot?.kind === "active" ? s.snapshot.device?.name : null));
@@ -20,7 +32,7 @@ export function TitleBar({ onAmbient, onMini, onSettings }: { onAmbient: () => v
         : net === "rate-limited"
           ? { cls: "warn", text: "Spotify is busy — easing off" }
           : listening === "local"
-            ? { cls: "", text: device ? `Listening on this PC · ${device}` : "Listening on this PC" }
+            ? { cls: "", text: device ? `Listening on this computer · ${device}` : "Listening on this computer" }
             : { cls: "", text: device ? `Connected to Spotify · ${device}` : "Connected to Spotify." };
 
   const drag = (e: React.MouseEvent) => {
@@ -41,6 +53,12 @@ export function TitleBar({ onAmbient, onMini, onSettings }: { onAmbient: () => v
         </span>
       </div>
       <div className="right">
+        <button className="icon-btn" onClick={onRecap} aria-label="Your SONET" title="Your SONET — listening recap">
+          <ChartColumn {...I} />
+        </button>
+        <button className="icon-btn" onClick={onParty} aria-label="Party mode" title="Party mode (Ctrl+Shift+P)">
+          <PartyPopper {...I} />
+        </button>
         <button className="icon-btn" onClick={onAmbient} aria-label="Ambient mode" title="Ambient mode">
           <Maximize {...I} />
         </button>
