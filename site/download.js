@@ -1,83 +1,84 @@
-// Points the Download buttons at the right installer from the latest GitHub release.
+/*
+ * Points every download control at the right installer from the latest
+ * GitHub release, and explains what happens after the file arrives.
+ */
 (() => {
-  const REPO = "shawnmendes123/sonet";
+  const REPO = "shawnmendes123/SONET";
   const RELEASES = `https://github.com/${REPO}/releases/latest`;
   const ua = navigator.userAgent;
-  const os = /Android/i.test(ua)
-    ? "android"
-    : /iPhone|iPad|iPod/i.test(ua)
-      ? "ios"
-      : /Mac/i.test(ua)
-        ? "mac"
-        : /Linux/i.test(ua)
-          ? "linux"
-          : "windows";
+  const os = /Android|iPhone|iPad|iPod/i.test(ua) ? "phone" : /Mac/i.test(ua) ? "mac" : /Linux/i.test(ua) ? "linux" : "windows";
+  const NAME = { windows: "Windows", mac: "Mac", linux: "Linux" };
 
-  const label = document.getElementById("download-label");
-  const meta = document.getElementById("download-meta");
-  const notice = document.getElementById("platform-notice");
-  const buttons = [document.getElementById("download"), document.getElementById("download-2")];
+  const STEPS = {
+    windows: [
+      "Open <b>SONET_x64-setup.exe</b> from your downloads.",
+      "If Windows says it protected your PC, click <b>More info</b>, then <b>Run anyway</b>. It only asks once.",
+      "Play a song in Spotify, Apple Music or YouTube Music and choose <b>This computer</b>.",
+    ],
+    mac: [
+      "Open the <b>.dmg</b> and drag SONET into Applications.",
+      "Open SONET. If macOS says it couldn't verify it, click <b>Done</b>, then go to <b>System Settings › Privacy &amp; Security</b> and click <b>Open Anyway</b>.",
+      "Choose <b>This computer</b> and click <b>OK</b> when macOS asks to let SONET see Spotify or Music.",
+    ],
+    linux: [
+      "Make the <b>.AppImage</b> executable (right-click › Properties › Allow executing) and open it.",
+      "Choose <b>My Spotify account</b> and follow the five-minute setup.",
+      "Play a song. The lyrics take it from there.",
+    ],
+  };
 
-  // "Also for …" row: hide the visitor's own platform, keep the others.
-  const alt = document.getElementById("alt-downloads");
-    const own = os === "ios" || os === "android" ? "windows" : os;
-  if (alt) {
-    alt.querySelectorAll(".sep").forEach((el) => el.remove());
-    alt.querySelectorAll("a[data-os]").forEach((el) => { if (el.dataset.os === own) el.remove(); });
-    [...alt.querySelectorAll("a[data-os]")].slice(1).forEach((a) => {
-      const sep = document.createElement("span");
-      sep.className = "sep";
-      sep.textContent = " · ";
-      a.before(sep);
+  const links = { windows: null, mac: null, linux: null };
+  let mine = null;
+  let meta = "";
+
+  const setLabels = () => {
+    const target = os === "phone" ? null : os;
+    document.querySelectorAll("[data-dl-label]").forEach((el) => (el.textContent = target ? `Download for ${NAME[target]}` : "Download SONET"));
+    document.querySelectorAll("[data-dl]").forEach((a) => {
+      a.href = mine ?? RELEASES;
+      // A direct file downloads in place; the releases page opens in a new tab.
+      if (mine) a.removeAttribute("target");
+      else {
+        a.target = "_blank";
+        a.rel = "noopener";
+      }
     });
-  }
-
-  const say = (text) => {
-    notice.textContent = text;
-    notice.hidden = false;
+    document.querySelectorAll("[data-dl-meta]").forEach((el) => (el.textContent = meta || "Free. Windows, Mac and Linux."));
+    document.querySelectorAll("[data-dl-alt]").forEach((a) => (a.href = links[a.dataset.dlAlt] ?? RELEASES));
+    const steps = document.getElementById("install-steps");
+    if (steps) steps.innerHTML = STEPS[target ?? "windows"].map((s) => `<li>${s}</li>`).join("");
+    const lead = document.getElementById("install-lead");
+    if (lead && target) lead.textContent = `Your ${NAME[target]} download is starting. Then:`;
   };
 
-  if (os === "ios" || os === "android") {
-    label.textContent = "Get SONET on your PC";
-    say(
-      os === "ios"
-        ? "SONET is a desktop app. Open this page on your Windows PC to download it."
-        : "SONET is a desktop app for now — an Android version is coming. Open this page on your Windows PC to download it."
-    );
-  } else if (os === "mac") {
-    label.textContent = "Download for Mac";
-    say("First launch: if macOS says it “could not verify” SONET, click Done, then go to System Settings → Privacy & Security and click Open Anyway (one time only). Then choose “This computer” and click OK when macOS asks to let SONET see Spotify or Music.");
-  } else if (os === "linux") {
-    label.textContent = "Download for Linux";
-  }
-
-  const pickFor = (target, assets) => {
-    const find = (re) => assets.find((a) => re.test(a.name));
-    if (target === "mac") return find(/\.dmg$/i);
-    if (target === "linux") return find(/\.AppImage$/i) || find(/\.deb$/i);
-    if (target === "windows") return find(/x64-setup\.exe$/i) || find(/\.msi$/i);
-    return null;
-  };
-  const pick = (assets) => pickFor(os, assets);
+  setLabels();
 
   fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } })
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
     .then((rel) => {
-      (alt ? [...alt.querySelectorAll("a[data-os]")] : []).forEach((a) => {
-        const x = pickFor(a.dataset.os, rel.assets || []);
-        if (x) a.href = x.browser_download_url;
-      });
-      const asset = pick(rel.assets || []);
-      if (asset) {
-        buttons.forEach((b) => b && (b.href = asset.browser_download_url));
-        const mb = (asset.size / 1048576).toFixed(1);
-        if (os === "windows") meta.textContent = `Version ${rel.tag_name.replace(/^v/, "")} · ${mb} MB · Windows 10 & 11 · No account needed`;
-        else meta.textContent = `Version ${rel.tag_name.replace(/^v/, "")} · ${mb} MB`;
-      } else if (os === "ios" || os === "android") {
-        buttons.forEach((b) => b && (b.href = "#how"));
+      const assets = rel.assets ?? [];
+      const find = (re) => assets.find((a) => re.test(a.name));
+      const w = find(/x64-setup\.exe$/i) ?? find(/\.msi$/i);
+      const m = find(/\.dmg$/i);
+      const l = find(/\.AppImage$/i) ?? find(/\.deb$/i);
+      links.windows = w?.browser_download_url ?? null;
+      links.mac = m?.browser_download_url ?? null;
+      links.linux = l?.browser_download_url ?? null;
+      const a = os === "phone" ? null : { windows: w, mac: m, linux: l }[os];
+      if (a) {
+        mine = a.browser_download_url;
+        meta = `Free. Version ${rel.tag_name.replace(/^v/, "")}, ${(a.size / 1048576).toFixed(1)} MB.`;
       }
+      setLabels();
     })
-    .catch(() => {
-      buttons.forEach((b) => b && (b.href = RELEASES));
-    });
+    .catch(() => {});
+
+  // Used by the desktop's "Install SONET" icon.
+  window.SONET_DL = {
+    os,
+    start() {
+      if (mine) location.href = mine;
+      else window.open(RELEASES, "_blank", "noopener");
+    },
+  };
 })();

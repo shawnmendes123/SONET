@@ -2,188 +2,211 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>SONET — Music, Made Visible.</title>
-  <meta name="description" content="SONET is a free desktop lyrics companion. Play a song and a CD unboxes, then time-synced lyrics take over, lit by the colours of the album." />
-  <meta name="theme-color" content="#050505" />
-  <meta property="og:title" content="SONET — Music, Made Visible." />
-  <meta property="og:description" content="Time-synced lyrics for whatever you're playing, lit by the colours of the album. Free for Windows, Mac and Linux." />
-  <meta property="og:image" content="/assets/app-unboxing.jpg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>SONET: lyrics that live on your desktop</title>
+  <meta name="description" content="SONET is a free desktop app that shows the lyrics of whatever you're playing, in time with the song, lit by the colours of the album. Floating lyrics, live wallpaper, lyric cards. Windows, Mac and Linux." />
+  <meta name="theme-color" content="#000000" />
+  <meta property="og:title" content="SONET: lyrics that live on your desktop" />
+  <meta property="og:description" content="Play anything. The words arrive on the beat, the room takes the colour of the cover. Free for Windows, Mac and Linux." />
+  <meta property="og:image" content="https://sonet-site.vercel.app/assets/og.jpg" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="/assets/icon.png" />
+  <link rel="preload" href="/assets/geist.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <div class="ambient" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+  <!-- The desktop. Everything on this screen is SONET running. -->
+  <div class="desktop" id="desktop">
+    <div class="wallpaper" aria-hidden="true">
+      <div class="light l1"></div>
+      <div class="light l2"></div>
+      <div class="light l3"></div>
+      <div class="grain"></div>
+    </div>
 
-  <header class="nav">
-    <a class="wordmark" href="/" aria-label="SONET">
-      <span>S</span><svg class="o" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="7"/><circle cx="50" cy="50" r="9" fill="currentColor"/></svg><span>N</span><span>E</span><span>T</span>
-    </a>
-    <nav>
-      <a href="#how">How it works</a>
-      <a href="#faq">FAQ</a>
-      <a href="https://github.com/shawnmendes123/sonet" target="_blank" rel="noopener">GitHub</a>
+    <header class="menubar">
+      <a class="wordmark" href="/" aria-label="SONET home">
+        <span>S</span><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="50" r="12" fill="currentColor"/></svg><span>NET</span>
+      </a>
+      <span class="menu-now" id="menu-now" aria-live="polite"></span>
+      <span class="menu-right"><span class="menu-time" id="clock-time" aria-hidden="true"></span>
+      <a class="pill small desk-only" data-dl href="https://github.com/shawnmendes123/SONET/releases/latest">
+        <span data-dl-label>Download SONET</span>
+      </a>
+      <button class="pill small phone-only" id="share-link-top">Send me the link</button></span>
+    </header>
+
+    <!-- Live wallpaper: synced lyrics -->
+    <section class="wp-lyrics" aria-label="Lyrics playing on the wallpaper">
+      <div class="wp-track" id="wp-track"></div>
+    </section>
+
+    <!-- Unboxing: plays on the wallpaper when the song changes -->
+    <div class="unbox" id="unbox" aria-hidden="true">
+      <div class="ub-case"><div class="ub-tray"></div><div class="ub-lid" id="ub-lid"></div></div>
+      <div class="ub-disc"><div class="cd"></div></div>
+    </div>
+
+    <!-- Desktop icons -->
+    <nav class="icons" aria-label="Desktop">
+      <button class="icon" data-open="install" data-dl-icon>
+        <span class="glyph disc-glyph" aria-hidden="true"></span>
+        <span class="name">Install SONET</span>
+      </button>
+      <button class="icon" data-open="card">
+        <span class="glyph thumb" style="background-image:url(/assets/card-roshni.jpg)" aria-hidden="true"></span>
+        <span class="name">Lyric card.jpg</span>
+      </button>
+      <button class="icon" data-open="party">
+        <span class="glyph party-glyph" aria-hidden="true">
+          <svg viewBox="0 0 48 48"><path d="M8 40 18 14l16 16Z" fill="currentColor" opacity=".9"/><path d="M27 12c2-4 6-5 9-3M34 20c4-1 7 1 8 4M30 6l1 3M42 14l-3 1M40 6l-2 3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>
+        </span>
+        <span class="name">Party mode</span>
+      </button>
+      <button class="icon" data-open="recap">
+        <span class="glyph chart-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="name">Your SONET</span>
+      </button>
+      <button class="icon" data-open="readme">
+        <span class="glyph doc-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="name">Read me.txt</span>
+      </button>
     </nav>
-  </header>
 
-  <main>
-    <!-- Hero -->
-    <section class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow">Free for Windows, Mac &amp; Linux</p>
-        <h1>Music,<br />made visible.</h1>
-        <p class="lede">
-          Play a song. A CD unboxes, the disc spins, and the lyrics take over — in time with every word,
-          the room lit by the colours of the album.
-        </p>
-        <div class="cta-row">
-          <a class="btn primary" id="download" href="https://github.com/shawnmendes123/sonet/releases/latest">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-            <span id="download-label">Download for Windows</span>
-          </a>
-          <a class="btn ghost" href="#how">How it works</a>
+    <!-- Windows -->
+    <article class="win paper" data-win="notes" aria-labelledby="notes-title" style="--x: right; ">
+      <header class="win-bar"><span id="notes-title">SONET.txt</span><button class="win-x" aria-label="Close SONET.txt">×</button></header>
+      <div class="win-body notes">
+        <h1>Your music has words.<br />SONET puts them on your screen.</h1>
+        <p>Play a song in Spotify, Apple Music or YouTube Music and SONET shows the lyrics in time with it, lit by the colours of the cover. This whole page is SONET running.</p>
+        <ul>
+          <li>No login. It listens to what's already playing.</li>
+          <li>A CD, vinyl or cassette opens for every new song.</li>
+          <li>Floating lyrics sit on top of your windows, like the bar on the left.</li>
+          <li>Hindi, Punjabi and Korean in English letters, with translations.</li>
+        </ul>
+        <div class="notes-cta">
+          <a class="pill" data-dl href="https://github.com/shawnmendes123/SONET/releases/latest"><span data-dl-label>Download SONET</span></a>
+          <span class="fine" data-dl-meta>Free. Windows, Mac and Linux.</span>
         </div>
-        <p class="fine" id="download-meta">Windows 10 &amp; 11 · No account needed · Works with free Spotify</p>
-        <p class="alt" id="alt-downloads">Also for
-          <a data-os="windows" href="https://github.com/shawnmendes123/sonet/releases/latest">Windows</a><span class="sep" data-os="windows"> · </span>
-          <a data-os="mac" href="https://github.com/shawnmendes123/sonet/releases/latest">Mac</a><span class="sep" data-os="mac"> · </span>
-          <a data-os="linux" href="https://github.com/shawnmendes123/sonet/releases/latest">Linux</a>
-        </p>
-        <p class="notice" id="platform-notice" hidden></p>
+        <p class="fine also">Also for <a data-dl-alt="windows" href="https://github.com/shawnmendes123/SONET/releases/latest">Windows</a>, <a data-dl-alt="mac" href="https://github.com/shawnmendes123/SONET/releases/latest">Mac</a> and <a data-dl-alt="linux" href="https://github.com/shawnmendes123/SONET/releases/latest">Linux</a></p>
       </div>
+    </article>
 
-      <div class="hero-art" aria-hidden="true">
-        <div class="disc">
-          <div class="disc-spin">
-            <svg viewBox="0 0 120 120">
-              <defs><path id="ring" d="M60,60 m-28.6,0 a28.6,28.6 0 1,1 57.2,0 a28.6,28.6 0 1,1 -57.2,0" /></defs>
-              <circle cx="60" cy="60" r="27.8" fill="none" stroke="#0c0c0f" stroke-opacity=".92" stroke-width="10.4" />
-              <text fill="rgba(255,255,255,.85)" font-size="2.6" letter-spacing=".5"><textPath href="#ring">MUSIC, MADE VISIBLE  ·  SONET  ·  MUSIC, MADE VISIBLE  ·  SONET  ·  MUSIC, MADE VISIBLE  ·  SONET  ·</textPath></text>
-              <circle cx="60" cy="60" r="11.5" fill="none" stroke="rgba(255,255,255,.4)" stroke-width=".7" />
-            </svg>
+    <article class="win glass" data-win="player" aria-label="SONET">
+      <header class="win-bar"><span class="wordmark tiny"><span>S</span><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="9"/><circle cx="50" cy="50" r="12" fill="currentColor"/></svg><span>NET</span></span><button class="win-x" aria-label="Close SONET">×</button></header>
+      <div class="win-body player">
+        <img class="pl-art" id="pl-art" src="/assets/cover-glass.jpg" alt="" />
+        <div class="pl-meta">
+          <div class="pl-title" id="pl-title">Glass Weather</div>
+          <div class="pl-artist" id="pl-artist">Lumen Coast</div>
+        </div>
+        <div class="pl-controls">
+          <button class="ctl" id="pl-prev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z" fill="currentColor"/></svg></button>
+          <button class="ctl play" id="pl-play" aria-label="Pause"><svg viewBox="0 0 24 24" class="i-pause"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" class="i-play"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+          <button class="ctl" id="pl-next" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z" fill="currentColor"/></svg></button>
+        </div>
+        <div class="pl-bar"><span id="pl-pos">0:00</span><i><b id="pl-fill"></b></i><span id="pl-dur">0:00</span></div>
+        <label class="pl-roman" id="pl-roman-wrap" hidden><input type="checkbox" id="pl-roman" checked /> <span>Romanised</span></label>
+        <div class="pl-line" id="pl-line" hidden></div>
+      </div>
+    </article>
+
+    <article class="win glass" data-win="card" aria-labelledby="card-title" hidden>
+      <header class="win-bar"><span id="card-title">Lyric card.jpg</span><button class="win-x" aria-label="Close Lyric card">×</button></header>
+      <div class="win-body viewer">
+        <img id="card-img" src="/assets/card-roshni.jpg" alt="A SONET lyric card: one line of lyrics on the album's colours, with the cover and song name" />
+        <div class="viewer-side">
+          <p>Right-click any line in SONET to save it as a Story, Post or Square image in the album's colours.</p>
+          <div class="thumbs">
+            <button class="on" data-card="/assets/card-roshni.jpg" aria-label="Hindi lyric card"><img src="/assets/card-roshni.jpg" alt="" /></button>
+            <button data-card="/assets/card-glass.jpg" aria-label="English lyric card"><img src="/assets/card-glass.jpg" alt="" /></button>
           </div>
-          <div class="disc-iris"></div>
-          <div class="disc-spec"></div>
         </div>
       </div>
-    </section>
+    </article>
 
-    <!-- Screenshot -->
-    <section class="shot">
-      <figure class="window">
-        <img src="/assets/app-unboxing.jpg" alt="SONET's CD unboxing: a jewel case opens and the disc slides out" loading="lazy" />
-      </figure>
-      <figure class="window">
-        <img src="/assets/app-lyrics.jpg" alt="SONET showing time-synced lyrics" loading="lazy" />
-      </figure>
-    </section>
+    <article class="win glass" data-win="recap" aria-labelledby="recap-title" hidden>
+      <header class="win-bar"><span id="recap-title">Your SONET</span><button class="win-x" aria-label="Close Your SONET">×</button></header>
+      <div class="win-body shot">
+        <img src="/assets/recap.jpg" alt="SONET's weekly recap: hours listened, top song and top artists" />
+        <p>Your weekly and monthly recap, kept only on your computer. Save it as an image to share.</p>
+      </div>
+    </article>
 
-    <!-- Features -->
-    <section class="features">
-      <article>
-        <h3>A CD for every song</h3>
-        <p>Each new track arrives in a jewel case that opens on its hinge. The disc lifts off the spindle, spins, and hands over to the lyrics.</p>
-      </article>
-      <article>
-        <h3>Lyrics, on the beat</h3>
-        <p>Lines glide into place with spring physics, synced to the real playback position. Rough timing? Nudge it once and SONET remembers.</p>
-      </article>
-      <article>
-        <h3>Lit by the album</h3>
-        <p>The Album theme pulls its colours from the cover, so every song paints the room differently. Five fixed themes too.</p>
-      </article>
-      <article>
-        <h3>No login. No limits.</h3>
-        <p>SONET reads what's playing on your computer — Spotify, Apple Music, YouTube Music, VLC — with nothing to set up. Windows and Mac.</p>
-      </article>
-      <article>
-        <h3>Lyric cards</h3>
-        <p>Right-click any line and save it as a Story, Post or Square image in the album's colours, ready to share.</p>
-      </article>
-      <article>
-        <h3>Floating lyrics</h3>
-        <p>A see-through lyrics bar that stays on top while you work or game. Clicks pass straight through it.</p>
-      </article>
-      <article>
-        <h3>Live wallpaper &amp; party mode</h3>
-        <p>Make the lyrics your desktop wallpaper, or throw them huge onto a TV. Vinyl, cassette and CD unboxings.</p>
-      </article>
-      <article>
-        <h3>Romanised &amp; translated</h3>
-        <p>Hindi, Punjabi, Korean and more in English letters, with an optional translation under each line. Plus your own weekly recap.</p>
-      </article>
-    </section>
+    <article class="win paper" data-win="readme" aria-labelledby="readme-title" hidden>
+      <header class="win-bar"><span id="readme-title">Read me.txt</span><button class="win-x" aria-label="Close Read me">×</button></header>
+      <div class="win-body readme">
+        <h2>Is it free?</h2>
+        <p>Yes. No ads, no account, no tracking. The code is on <a href="https://github.com/shawnmendes123/SONET" target="_blank" rel="noopener">GitHub</a>.</p>
+        <h2>Windows says it protected my PC</h2>
+        <p>SONET isn't code-signed yet, so Windows asks once. Click More info, then Run anyway.</p>
+        <h2>My Mac says it couldn't verify SONET</h2>
+        <p>Click Done, open System Settings, then Privacy &amp; Security, scroll down and click Open Anyway. Once SONET opens, choose This computer and click OK when it asks to see Spotify or Music.</p>
+        <h2>Does it work on my phone?</h2>
+        <p>Not yet. SONET is a computer app: phones don't let one app see what another is playing.</p>
+        <h2>Which music apps work?</h2>
+        <p>On Windows, anything in the media controls: Spotify, Apple Music, YouTube Music in a browser, VLC. On Mac, Spotify and Music. Free Spotify works too.</p>
+        <h2>Where do the lyrics come from?</h2>
+        <p>LRCLIB, a free community database. SONET only shows lyrics that match the song's title, artist and length, and never makes lyrics up.</p>
+        <h2>What does it send anywhere?</h2>
+        <p>Only the song's title, artist, album and length, to find lyrics. Translations, if you turn them on, send the lyric lines. Your history stays on your computer.</p>
+        <p class="fine">SONET is an independent project and isn't affiliated with Spotify, Apple or Google.</p>
+      </div>
+    </article>
 
-    <!-- Themes strip -->
-    <section class="themes">
-      <img src="/assets/theme-violet.jpg" alt="A violet cover lights the room violet" loading="lazy" />
-      <img src="/assets/theme-gold.jpg" alt="A warm cover lights the room gold" loading="lazy" />
-      <img src="/assets/theme-teal.jpg" alt="A green cover lights the room teal" loading="lazy" />
-    </section>
+    <article class="win paper" data-win="install" aria-labelledby="install-title" hidden>
+      <header class="win-bar"><span id="install-title">Install SONET</span><button class="win-x" aria-label="Close Install SONET">×</button></header>
+      <div class="win-body install">
+        <p class="lead" id="install-lead">Your download is starting.</p>
+        <ol id="install-steps"></ol>
+        <p class="fine">Didn't start? <a data-dl href="https://github.com/shawnmendes123/SONET/releases/latest">Download again</a> or pick a file on <a href="https://github.com/shawnmendes123/SONET/releases/latest" target="_blank" rel="noopener">GitHub</a>.</p>
+      </div>
+    </article>
 
-    <!-- How -->
-    <section class="how" id="how">
-      <p class="eyebrow">Three steps</p>
-      <h2>Up and running in a minute.</h2>
-      <ol class="steps">
-        <li>
-          <span class="n">1</span>
-          <h4>Download &amp; install</h4>
-          <p>Click <b>Download for Windows</b> and run <code>SONET_…_x64-setup.exe</code>. If Windows shows “Windows protected your PC”, click <b>More info → Run anyway</b> — SONET is free and open source, just not yet code-signed.</p>
-        </li>
-        <li>
-          <span class="n">2</span>
-          <h4>Choose “This computer”</h4>
-          <p>Open SONET and pick <b>This computer</b>. No account, no Premium, no keys. (Prefer to follow your phone too? Pick <b>My Spotify account</b> — SONET walks you through a five-minute setup.)</p>
-        </li>
-        <li>
-          <span class="n">3</span>
-          <h4>Press play</h4>
-          <p>Play anything in Spotify, Apple Music or YouTube Music on that PC. The CD unboxes and the lyrics take over.</p>
-        </li>
-      </ol>
-    </section>
+    <!-- Floating lyrics: stays on top of every window -->
+    <div class="floating" id="floating" role="status" aria-live="off" title="Floating lyrics. Drag me.">
+      <div class="fl-line" id="fl-line"></div>
+      <div class="fl-sub" id="fl-sub"></div>
+    </div>
 
-    <!-- FAQ -->
-    <section class="faq" id="faq">
-      <h2>Questions</h2>
-      <details>
-        <summary>Is it free?</summary>
-        <p>Yes — completely free, with no ads, no account and no tracking. The source code is on <a href="https://github.com/shawnmendes123/sonet" target="_blank" rel="noopener">GitHub</a>.</p>
-      </details>
-      <details>
-        <summary>Does it work on my phone?</summary>
-        <p>Not yet. iPhones don't let apps see what another app is playing, so a no-login iOS version isn't possible. An Android version is on the way.</p>
-      </details>
-      <details>
-        <summary>Mac or Linux?</summary>
-        <p>Yes. Use the “Also for Mac · Linux” links under the main button, or grab any build from the <a href="https://github.com/shawnmendes123/sonet/releases/latest" target="_blank" rel="noopener">releases page</a>. On Mac, open the .dmg, drag SONET into Applications, then open it once. macOS will say it “could not verify” SONET, because the app isn't notarized by Apple yet. Click <b>Done</b>, open <b>System Settings → Privacy &amp; Security</b>, scroll down to “SONET was blocked”, click <b>Open Anyway</b> and confirm with your password. You only do this once. On Mac, choose “This computer” and click <b>OK</b> when macOS asks to let SONET see Spotify or Music. Linux uses the “My Spotify account” mode (Spotify Premium plus a one-time, five-minute setup).</p>
-      </details>
-      <details>
-        <summary>Why does Windows warn me when installing?</summary>
-        <p>New apps that aren't code-signed show a SmartScreen warning. Click <b>More info → Run anyway</b>. A Microsoft Store version without the warning is planned.</p>
-      </details>
-      <details>
-        <summary>Where do the lyrics come from? Why are some missing?</summary>
-        <p>From <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a>, a free community lyrics database. SONET only shows lyrics that match the song's title, artist and length, so rare songs may show “Lyrics unavailable”. Anyone can add missing lyrics to LRCLIB.</p>
-      </details>
-      <details>
-        <summary>What does SONET collect?</summary>
-        <p>Nothing. It reads the song details from Windows on your computer and sends only the title, artist, album and length to LRCLIB to find lyrics. No analytics, no servers of our own.</p>
-      </details>
-    </section>
+    <div class="hint" id="hint">Drag the windows around. Double-click the icons.</div>
 
-    <section class="final">
-      <h2>Your music has always had something to say.<br /><em>Now you can see it.</em></h2>
-      <a class="btn primary" id="download-2" href="https://github.com/shawnmendes123/sonet/releases/latest">Download SONET</a>
-    </section>
-  </main>
+    <aside class="toast" id="toast" role="dialog" aria-label="Download SONET" hidden>
+      <span class="wordmark tiny"><span>S</span><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="9"/><circle cx="50" cy="50" r="12" fill="currentColor"/></svg><span>NET</span></span>
+      <p>Want this on your own desktop? It's free and takes a minute.</p>
+      <div class="toast-actions">
+        <a class="pill small" data-dl href="https://github.com/shawnmendes123/SONET/releases/latest"><span data-dl-label>Download SONET</span></a>
+        <button class="text-btn" id="toast-close">Not now</button>
+      </div>
+    </aside>
+  </div>
 
-  <footer>
-    <span>SONET · Made by <a href="https://www.linkedin.com/in/shawn-mendes-a36a85249/" target="_blank" rel="noopener">Shawn Mendes</a></span>
-    <span>Lyrics from <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a> · Not affiliated with Spotify</span>
+  <!-- Phones: SONET is a computer app, so the phone page sends the link onward -->
+  <section class="phone-cta" aria-label="Get SONET on your computer">
+    <h2>SONET runs on your computer.</h2>
+    <p>Send yourself this link and open it on your laptop. It's free for Windows, Mac and Linux.</p>
+    <button class="pill" id="share-link">Send me the link</button>
+    <p class="fine" id="share-status"></p>
+  </section>
+
+  <!-- Party mode -->
+  <div class="party" id="party" hidden>
+    <div class="party-top"><img id="party-art" src="/assets/cover-glass.jpg" alt="" /><div><b id="party-title"></b><span id="party-artist"></span></div></div>
+    <div class="party-now" id="party-now"></div>
+    <div class="party-sub" id="party-sub"></div>
+    <div class="party-next" id="party-next"></div>
+    <button class="text-btn party-exit" id="party-exit">Leave party mode (Esc)</button>
+  </div>
+
+  <footer class="foot">
+    <span>Made by <a href="https://www.linkedin.com/in/shawn-mendes-a36a85249/" target="_blank" rel="noopener">Shawn</a>. Lyrics by <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a>.</span>
+    <span><a href="https://github.com/shawnmendes123/SONET" target="_blank" rel="noopener">Source on GitHub</a></span>
+    <span>Not affiliated with Spotify, Apple or Google. Songs on this page are made up for the demo.</span>
   </footer>
 
   <script src="/download.js" defer></script>
+  <script src="/desktop.js" defer></script>
 </body>
 </html>
