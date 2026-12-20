@@ -102,7 +102,11 @@ export class LocalSource {
     this.busy = true;
     try {
       const wantArt = !this.art && this.artTries < ART_RETRIES;
-      const m = await invoke<MediaSnapshot | null>("media_snapshot", { withArtwork: wantArt });
+      // Never wait on Windows/macOS for more than a few seconds: a stuck read must not freeze SONET on an old song.
+      const m = await Promise.race([
+        invoke<MediaSnapshot | null>("media_snapshot", { withArtwork: wantArt }),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("media read timed out")), 4000)),
+      ]);
       this.ev.onNet("online");
       if (!m) {
         this.key = null;

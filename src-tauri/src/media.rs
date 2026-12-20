@@ -34,18 +34,56 @@ pub fn media_supported() -> bool {
     cfg!(any(windows, target_os = "macos"))
 }
 
+/// Threads still stuck inside a system call that never returned.
+static STUCK: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Runs `f` on its own thread and gives up after `ms`. Windows' media APIs
+/// occasionally never complete (often the cover-art stream during a track
+/// change); without a limit SONET would wait forever and stop following songs.
+fn with_timeout<T: Send + 'static>(ms: u64, f: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    use std::sync::atomic::Ordering;
+    if STUCK.load(Ordering::Relaxed) > 6 {
+        return None;
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    STUCK.fetch_add(1, Ordering::Relaxed);
+    let spawned = std::thread::Builder::new().name("sonet-media".into()).spawn(move || {
+        let out = f();
+        STUCK.fetch_sub(1, Ordering::Relaxed);
+        let _ = tx.send(out);
+    });
+    if spawned.is_err() {
+        STUCK.fetch_sub(1, Ordering::Relaxed);
+        return None;
+    }
+    rx.recv_timeout(std::time::Duration::from_millis(ms)).ok()
+}
+
 #[tauri::command]
 pub async fn media_snapshot(with_artwork: bool) -> Result<Option<MediaSnapshot>, String> {
-    tauri::async_runtime::spawn_blocking(move || imp::snapshot(with_artwork))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        // Song details first, fast; cover art separately so a slow image never blocks the song.
+        let base = with_timeout(1500, || imp::snapshot(false))
+            .ok_or_else(|| "The media session didn't answer in time.".to_string())??;
+        if !with_artwork {
+            return Ok(base);
+        }
+        match with_timeout(1200, || imp::snapshot(true)) {
+            Some(Ok(Some(full))) if base.as_ref().map(|b| b.title == full.title && b.artist == full.artist).unwrap_or(false) => Ok(Some(full)),
+            _ => Ok(base),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 pub async fn media_control(action: String, position_ms: Option<i64>) -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(move || imp::control(&action, position_ms))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        with_timeout(3000, move || imp::control(&action, position_ms)).ok_or_else(|| "The player didn't respond.".to_string())?
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[cfg(windows)]
@@ -376,5 +414,26 @@ mod imp {
     }
     pub fn control(_action: &str, _position_ms: Option<i64>) -> Result<bool, String> {
         Err("No-login mode is available on Windows and macOS.".into())
+    }
+}
+
+#[cfg(test)]
+mod timeout_tests {
+    use super::with_timeout;
+
+    #[test]
+    fn returns_fast_results() {
+        assert_eq!(with_timeout(500, || 7), Some(7));
+    }
+
+    #[test]
+    fn gives_up_on_stuck_calls() {
+        let t = std::time::Instant::now();
+        let r = with_timeout(150, || {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            1
+        });
+        assert_eq!(r, None);
+        assert!(t.elapsed() < std::time::Duration::from_millis(800));
     }
 }
