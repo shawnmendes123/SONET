@@ -1,212 +1,652 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>SONET: lyrics that live on your desktop</title>
-  <meta name="description" content="SONET is a free desktop app that shows the lyrics of whatever you're playing, in time with the song, lit by the colours of the album. Floating lyrics, live wallpaper, lyric cards. Windows, Mac and Linux." />
-  <meta name="theme-color" content="#000000" />
-  <meta property="og:title" content="SONET: lyrics that live on your desktop" />
-  <meta property="og:description" content="Play anything. The words arrive on the beat, the room takes the colour of the cover. Free for Windows, Mac and Linux." />
-  <meta property="og:image" content="https://sonet-site.vercel.app/assets/og.jpg" />
-  <meta property="og:type" content="website" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <link rel="icon" href="/assets/icon.png" />
-  <link rel="preload" href="/assets/geist.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="/styles.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SONET: music, made visible</title>
+<meta name="description" content="SONET is a free desktop app that shows the lyrics of whatever you're playing, in time with the song, lit by the colours of the album. Floating lyrics, live wallpaper, lyric cards, romanised Hindi. Windows, Mac and Linux.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="SONET: music, made visible">
+<meta property="og:description" content="Play anything. The words land on the beat and the room takes the colour of the cover. Free for Windows, Mac and Linux.">
+<meta property="og:image" content="https://sonet-site.vercel.app/assets/og.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/icon.png">
+<link rel="preload" href="/assets/geist.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Geist;src:url(/assets/geist.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--void:#000;--silver:#ecebf2;--ash:#9a98a6;--c1:#7b4dff;--c2:#e0468a;--c3:#3a3fb4;--glow:color-mix(in oklab,var(--c1) 70%,white);--ease:cubic-bezier(.22,1,.36,1)}
+@property --c1{syntax:"<color>";inherits:true;initial-value:#7b4dff}
+@property --c2{syntax:"<color>";inherits:true;initial-value:#e0468a}
+@property --c3{syntax:"<color>";inherits:true;initial-value:#3a3fb4}
+:root{transition:--c1 1.6s var(--ease),--c2 1.6s var(--ease),--c3 1.6s var(--ease)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#000;color:var(--silver);font:16px/1.55 Geist,ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--glow);outline-offset:3px;border-radius:6px}
+
+/* room light behind every slide */
+.room{position:fixed;inset:0;pointer-events:none;background:
+ radial-gradient(45% 60% at 18% 30%,color-mix(in srgb,var(--c1) 55%,transparent),transparent 72%),
+ radial-gradient(40% 55% at 85% 78%,color-mix(in srgb,var(--c2) 40%,transparent),transparent 72%),
+ radial-gradient(30% 40% at 75% 8%,color-mix(in srgb,var(--c3) 30%,transparent),transparent 72%),#000}
+
+.deck{position:fixed;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;scroll-behavior:smooth}
+.deck::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;height:100%;scroll-snap-align:start;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;
+ padding:clamp(76px,10vh,110px) max(6vw,16px,env(safe-area-inset-right,0px)) clamp(80px,12vh,120px) max(6vw,16px,env(safe-area-inset-left,0px))}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(24px,5vw,72px);align-items:center;max-width:1240px;margin:0 auto;width:100%}
+h1,h2{margin:0;font-weight:650;letter-spacing:-.04em;line-height:1.04;color:#fff}
+h1{font-size:clamp(48px,8vw,120px)}
+h2{font-size:clamp(32px,4.4vw,56px);text-wrap:balance}
+.k{font-size:15px;color:var(--ash);margin:0 0 14px}
+p.lead{font-size:clamp(16px,1.4vw,19px);color:color-mix(in srgb,var(--silver) 85%,transparent);max-width:58ch;margin:18px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{min-height:44px;padding:0 18px;border-radius:999px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font-size:14px;transition:background .2s,box-shadow .2s}
+.chip:hover{background:rgba(255,255,255,.12)}
+.chip[aria-pressed=true]{background:#fff;color:#000;box-shadow:0 0 30px -6px var(--glow)}
+.panel{border-radius:18px;background:rgba(14,12,22,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 40px 90px -40px #000;backdrop-filter:blur(18px);overflow:hidden}
+.note{font-size:13px;color:var(--ash);margin-top:12px}
+
+/* chrome */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;align-items:center;gap:12px;padding:12px max(4vw,16px) calc(14px + env(safe-area-inset-bottom,0px))}
+.wm{display:inline-flex;align-items:center;gap:.48em;font-weight:300;letter-spacing:.5em;font-size:13px;margin-right:auto}
+.wm svg{width:1em;height:1em}
+.nav{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.nav:hover{background:rgba(255,255,255,.16)}
+.nav svg{width:18px;height:18px}
+.count{font-size:13px;color:var(--ash);font-variant-numeric:tabular-nums;min-width:52px;text-align:center}
+.prog{position:fixed;left:0;top:0;height:3px;z-index:6;background:linear-gradient(90deg,var(--c1),var(--c2));transition:width .5s var(--ease)}
+.fs{font-size:13px;color:var(--ash);min-height:44px;padding:0 6px}
+
+/* 1. title */
+.title{align-items:center;text-align:center}
+.disc{width:min(38vh,300px);aspect-ratio:1;border-radius:50%;margin:0 auto 34px;position:relative;cursor:pointer;
+ background:radial-gradient(circle closest-side,transparent 0 12%,rgba(14,12,22,.92) 12.5% 33%,transparent 33.5%),repeating-radial-gradient(circle closest-side,rgba(255,255,255,.1) 0 .5%,transparent .5% 1%),conic-gradient(from 20deg,#c9b6ff,#ffb3e1,#a9c6ff,#d9fff1,#c9b6ff,#ffb3e1,#a9c6ff,#c9b6ff);
+ -webkit-mask:radial-gradient(circle closest-side,transparent 0 11%,#000 11.5%);mask:radial-gradient(circle closest-side,transparent 0 11%,#000 11.5%);
+ box-shadow:0 0 120px -20px var(--glow);animation:spin 9s linear infinite}
+.disc.fast{animation-duration:.9s}
+@keyframes spin{to{transform:rotate(360deg)}}
+.title p.lead{margin:22px auto 0}
+.tag{margin-top:26px;font-size:14px;color:var(--ash)}
+
+/* 2. before / after */
+.ba{height:360px;position:relative}
+.ba .plain{position:absolute;inset:0;padding:28px;background:#f4f4f6;color:#555;font:14px/1.9 Arial,sans-serif;transition:opacity .5s}
+.ba .plain b{display:block;color:#111;font-size:15px;margin-bottom:6px}
+.ba .rich{position:absolute;inset:0;padding:34px;display:flex;flex-direction:column;justify-content:center;gap:10px;opacity:0;transition:opacity .6s}
+.ba.after .plain{opacity:0}.ba.after .rich{opacity:1}
+.rich div{font-size:clamp(20px,2.4vw,30px);font-weight:650;letter-spacing:-.03em;color:rgba(255,255,255,.25);filter:blur(1px)}
+.rich div.on{color:#fff;filter:none;text-shadow:0 0 40px var(--glow);font-size:clamp(26px,3.2vw,40px)}
+
+/* 3. live player */
+.player{padding:26px}
+.np{display:flex;gap:16px;align-items:center}
+.np img{width:72px;height:72px;border-radius:9px;box-shadow:0 14px 30px -14px #000}
+.np b{display:block;font-size:18px;font-weight:600;color:#fff}.np span{font-size:14px;color:var(--ash)}
+.ly{height:250px;overflow:hidden;position:relative;margin:18px 0 14px;-webkit-mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent);mask-image:linear-gradient(transparent,#000 25%,#000 75%,transparent)}
+.ly-in{position:absolute;left:0;right:0;transition:transform .8s var(--ease)}
+.ly-in div{font-size:clamp(22px,2.6vw,34px);font-weight:650;letter-spacing:-.03em;line-height:1.12;padding:7px 0;color:rgba(255,255,255,.22);filter:blur(1.2px);transform-origin:left;transform:scale(.92);transition:all .6s var(--ease)}
+.ly-in div small{display:block;font-size:.5em;font-weight:450;margin-top:4px;letter-spacing:0}
+.ly-in div.on{color:#fff;filter:none;transform:scale(1);text-shadow:0 0 40px var(--glow)}
+.ctl{display:flex;gap:10px;align-items:center}
+.ctl .chip{display:inline-flex;align-items:center;gap:8px}
+.pbar{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--c1),var(--c2))}
+
+/* 4. unboxing */
+.stage{height:380px;display:grid;place-items:center;perspective:1100px;position:relative}
+.case{position:absolute;width:210px;height:186px;transform-style:preserve-3d;transform:rotateX(12deg) rotateY(-16deg)}
+.tray{position:absolute;inset:0;border-radius:6px;background:radial-gradient(circle,#1c1b24,#0a0a0e 70%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 40px 60px -30px #000}
+.lid{position:absolute;inset:0;transform-origin:0 50%;transform-style:preserve-3d}
+.lid::before,.lid::after{content:"";position:absolute;inset:0;border-radius:6px;backface-visibility:hidden}
+.lid::before{background:var(--cover) center/cover;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.lid::after{background:linear-gradient(140deg,#1d1c26,#0c0c11);transform:rotateY(180deg)}
+.ucd{position:absolute;width:170px;height:170px;opacity:0}
+.ucd .d{width:100%;height:100%;margin:0;animation:spin 1s linear infinite}
+.sleeve{position:absolute;width:220px;height:220px;background:var(--cover) center/cover;border-radius:3px;box-shadow:0 30px 60px -20px #000;opacity:0;z-index:2}
+.rec{position:absolute;width:210px;height:210px;border-radius:50%;opacity:0;background:radial-gradient(circle closest-side,var(--c1) 0 30%,transparent 31%),repeating-radial-gradient(circle closest-side,#1d1d1d 0 .6%,#0b0b0b .6% 1.2%);box-shadow:0 30px 60px -20px #000}
+.rec::after{content:"";position:absolute;inset:34%;border-radius:50%;background:var(--cover) center/cover}
+.tape{position:absolute;width:260px;height:166px;border-radius:10px;opacity:0;background:linear-gradient(160deg,#26262c,#111115);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 30px 60px -20px #000}
+.tape .lbl{position:absolute;left:16px;right:16px;top:14px;height:104px;border-radius:5px;background:#efebe2;overflow:hidden}
+.tape .lbl::before{content:"";position:absolute;left:0;right:0;top:30px;height:14px;background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3))}
+.tape .win{position:absolute;left:52px;right:52px;top:58px;height:40px;border-radius:20px;background:#17171b;display:flex;justify-content:space-between;align-items:center;padding:0 10px}
+.tape .reel{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle,#e9e6dd 0 28%,#bdb8ab 29%);box-shadow:0 0 0 4px #2a1c12;position:relative}
+.tape .reel::before{content:"";position:absolute;left:12px;top:2px;width:4px;height:24px;background:#2b2b30;border-radius:2px}
+.tape .ttl{position:absolute;left:14px;top:6px;font:600 13px Geist,sans-serif;color:#17171b}
+.fadeart{position:absolute;width:200px;height:200px;border-radius:6px;background:var(--cover) center/cover;opacity:0;box-shadow:0 30px 80px -24px var(--glow)}
+/* runs */
+.stage.cd .lid{animation:lid 2.2s var(--ease) both}.stage.cd .ucd{animation:ucd 2.2s var(--ease) both}
+@keyframes lid{0%,12%{transform:rotateY(0)}40%,100%{transform:rotateY(-122deg)}}
+@keyframes ucd{0%,26%{opacity:0;transform:translate(0,0)}42%{opacity:1;transform:translate(70px,-4px)}70%,100%{opacity:1;transform:translate(0,0) scale(1.25)}}
+.stage.vinyl .case,.stage.cassette .case,.stage.fade .case{display:none}
+.stage.vinyl .sleeve{animation:sleeve 2.2s var(--ease) both}.stage.vinyl .rec{animation:rec 2.2s var(--ease) both}
+@keyframes sleeve{0%{opacity:0;transform:translateY(30px)}15%{opacity:1;transform:none}45%{transform:translateX(-60px)}100%{opacity:.25;transform:translate(-120px,0) scale(.85)}}
+@keyframes rec{0%,15%{opacity:1;transform:translateX(0) rotate(0)}45%{transform:translateX(80px) rotate(90deg)}100%{opacity:1;transform:translateX(0) scale(1.15) rotate(540deg)}}
+.stage.cassette .tape{animation:tape 2.2s var(--ease) both}.stage.cassette .reel{animation:spin .9s linear infinite}
+@keyframes tape{0%{opacity:0;transform:translateY(120px) rotateX(55deg)}40%{opacity:1;transform:rotateX(14deg) rotateY(12deg)}100%{opacity:1;transform:scale(1.12)}}
+.stage.fade .fadeart{animation:fadeart 2.2s var(--ease) both}
+@keyframes fadeart{0%{opacity:0;transform:scale(.9);filter:blur(12px)}35%,75%{opacity:1;transform:none;filter:blur(0)}100%{opacity:1;transform:scale(1.04)}}
+
+/* 5. floating lyrics */
+.desk{height:400px;position:relative;background:linear-gradient(135deg,#1c3b6e,#0f1d38);border-radius:18px;overflow:hidden;box-shadow:0 40px 90px -40px #000}
+.desk .w{position:absolute;border-radius:10px;background:#f4f5f7;color:#222;box-shadow:0 20px 40px -14px rgba(0,0,0,.6);font-size:13px}
+.desk .w b{display:block;height:28px;line-height:28px;padding:0 12px;border-bottom:1px solid #e3e4e8;color:#777;font-weight:500;font-size:12px}
+.desk .w p{margin:0;padding:12px 14px;color:#444;line-height:1.6}
+.fl{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;cursor:grab;touch-action:none;z-index:3;max-width:90%}
+.fl b{padding:5px 16px 7px;border-radius:14px;background:rgba(6,6,10,.6);color:#fff;font-size:clamp(16px,1.8vw,22px);font-weight:650;text-align:center;text-shadow:0 0 18px var(--glow)}
+.fl span{padding:1px 10px 3px;border-radius:9px;background:rgba(6,6,10,.45);font-size:13px;color:rgba(255,255,255,.75)}
+.desk.locked .fl{pointer-events:none}
+.desk .click{position:absolute;inset:0}
+
+/* 6. romanise */
+.word{font-size:clamp(56px,7vw,96px);font-weight:650;color:#fff;letter-spacing:-.02em;line-height:1.1}
+.syl{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 16px}
+.syl div{border-radius:12px;padding:10px 14px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);text-align:center;transition:all .5s var(--ease)}
+.syl div big{display:block;font-size:30px;font-weight:600;color:#fff;line-height:1.2}
+.syl div span{font-size:17px}.syl div s{color:#ff7a9c;text-decoration-thickness:2px}
+.syl div.drop{box-shadow:inset 0 0 0 1px color-mix(in srgb,#ff7a9c 60%,transparent)}
+.out{font-size:clamp(30px,3.4vw,44px);font-weight:600;color:#fff}
+.why{font-size:15px;color:var(--ash);margin-top:6px;min-height:3em}
+
+/* 7. sync */
+.chart{padding:18px 18px 8px}
+.chart svg{width:100%;height:260px;display:block}
+.legend{display:flex;gap:18px;font-size:13px;color:var(--ash);padding:4px 4px 10px;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.stat{display:flex;gap:28px;margin-top:22px;flex-wrap:wrap}
+.stat div b{display:block;font-size:clamp(30px,3.4vw,46px);font-weight:600;color:#fff;letter-spacing:-.03em;line-height:1}
+.stat div span{font-size:13px;color:var(--ash)}
+input[type=range]{width:100%;accent-color:var(--c1);height:44px}
+label.sl{display:block;margin-top:18px;font-size:14px;color:var(--ash)}
+
+/* 8. trust */
+.lanes{padding:22px;display:grid;gap:18px}
+.lane small{display:flex;justify-content:space-between;font-size:13px;color:var(--ash);margin-bottom:8px}
+.ticks{position:relative;height:38px;border-radius:8px;background:rgba(255,255,255,.05)}
+.ticks i{position:absolute;top:7px;bottom:7px;width:3px;border-radius:2px;background:#fff}
+.lane.bad .ticks i{background:#ff7a9c}
+.verdict{display:inline-block;margin-top:8px;font-size:13px;padding:3px 10px;border-radius:999px}
+.ok{background:color-mix(in srgb,#3ad6a0 22%,transparent);color:#8ff0c8}.no{background:color-mix(in srgb,#ff7a9c 22%,transparent);color:#ffb3c6}
+.rules{display:grid;gap:10px;margin-top:20px}
+.rules div{display:flex;gap:12px;align-items:baseline;font-size:15px}
+.rules b{min-width:92px;color:#fff;font-weight:600}
+
+/* 9. architecture */
+.arch{padding:22px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;position:relative}
+.node{min-height:84px;border-radius:12px;padding:12px 14px;text-align:left;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);transition:all .3s}
+.node b{display:block;font-size:15px;color:#fff;font-weight:600}.node span{font-size:12.5px;color:var(--ash)}
+.node[aria-pressed=true]{background:color-mix(in srgb,var(--c1) 26%,transparent);box-shadow:inset 0 0 0 1px var(--glow),0 0 40px -12px var(--glow)}
+.row-l{grid-column:1/-1;font-size:12px;color:var(--ash);margin:6px 0 -4px}
+.detail{margin-top:22px;min-height:6.5em}
+.detail b{display:block;font-size:20px;color:#fff;font-weight:600;margin-bottom:6px}
+.detail p{margin:0;color:color-mix(in srgb,var(--silver) 85%,transparent)}
+
+/* 10. shipped */
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,3vw,40px);margin-top:40px;max-width:1240px}
+.nums div b{display:block;font-size:clamp(40px,5.4vw,84px);font-weight:600;letter-spacing:-.045em;line-height:1;color:#fff}
+.nums div span{display:block;margin-top:10px;font-size:15px;color:var(--ash)}
+.tl{display:flex;gap:0;margin-top:46px;max-width:1240px;position:relative}
+.tl div{flex:1;border-top:2px solid rgba(255,255,255,.18);padding-top:14px;position:relative;font-size:14px;color:var(--ash);padding-right:12px}
+.tl div::before{content:"";position:absolute;top:-7px;left:0;width:12px;height:12px;border-radius:50%;background:var(--glow);box-shadow:0 0 18px var(--glow)}
+.tl div b{display:block;color:#fff;font-weight:600;font-size:15px}
+
+/* 11. end */
+.end{text-align:center;align-items:center}
+.url{display:inline-block;margin-top:30px;font-size:clamp(20px,2.6vw,32px);font-weight:600;color:#000;background:#fff;border-radius:999px;padding:14px 32px;text-decoration:none;box-shadow:0 0 60px -10px var(--glow)}
+.end .lead{margin:22px auto 0}
+
+@media(max-width:820px){
+ .grid{grid-template-columns:minmax(0,1fr)}
+ .nums{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tl{flex-direction:column;gap:18px}.tl div{border-top:0;border-left:2px solid rgba(255,255,255,.18);padding:0 0 0 16px}.tl div::before{top:2px;left:-7px}
+ .arch{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .slide{justify-content:flex-start}
+ .ba,.stage,.desk{height:300px}
+ .ly{height:200px}
+ .fs{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.deck{scroll-behavior:auto}}
+/* site additions */
+.dl{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 24px;border-radius:999px;background:#fff;color:#000;font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap;box-shadow:0 0 44px -8px var(--glow);transition:transform .3s var(--ease)}
+.dl:hover{transform:translateY(-1px)}
+.dl.sm{min-height:38px;padding:0 16px;font-size:13.5px}
+.ghost{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;color:var(--silver);text-decoration:none;font-size:15px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.ghost:hover{background:rgba(255,255,255,.08)}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:30px}
+.meta{font-size:13px;color:var(--ash);margin-top:12px}
+.meta a{color:var(--silver)}
+.topbar{position:fixed;top:0;left:0;right:0;z-index:6;display:flex;align-items:center;gap:16px;padding:calc(12px + env(safe-area-inset-top,0px)) max(4vw,16px) 0}
+.topbar .wm{margin-right:auto}
+.topbar nav{display:flex;gap:4px}
+.topbar nav a{font-size:13.5px;color:color-mix(in srgb,var(--silver) 75%,transparent);text-decoration:none;padding:10px 10px;border-radius:8px}
+.topbar nav a:hover{color:#fff;background:rgba(255,255,255,.06)}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end}
+.cards img{border-radius:12px;box-shadow:0 30px 60px -24px #000;width:100%}
+.cards .wide{grid-column:1/-1}
+.tabs{display:flex;gap:8px;margin:22px 0 18px;flex-wrap:wrap}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:14px}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;align-items:start;font-size:16px;color:color-mix(in srgb,var(--silver) 88%,transparent)}
+ol.steps li::before{content:counter(s);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c1) 30%,transparent);color:#fff;font-weight:600;font-size:14px}
+ol.steps b{color:#fff;font-weight:600}
+.faq{display:grid;gap:4px}
+.faq details{border-bottom:1px solid rgba(255,255,255,.1);padding:12px 0}
+.faq summary{cursor:pointer;font-size:16px;color:#fff;font-weight:550;list-style:none;display:flex;justify-content:space-between;gap:12px;min-height:28px;align-items:center}
+.faq summary::after{content:"+";color:var(--ash);font-size:22px;font-weight:300}
+.faq details[open] summary::after{content:"–"}
+.faq summary::-webkit-details-marker{display:none}
+.faq p{margin:8px 0 0;font-size:15px;color:color-mix(in srgb,var(--silver) 80%,transparent)}
+.foot{font-size:12.5px;color:var(--ash);margin-top:34px}
+.foot a{color:var(--silver)}
+@media(max-width:820px){.topbar nav{display:none}
+ .bar{justify-content:flex-end;background:linear-gradient(transparent,rgba(0,0,0,.85) 45%)}
+ .slide{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+ .title .disc{width:min(26vh,200px);margin-bottom:22px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.cards .wide{grid-column:1/-1}}
+</style>
 </head>
 <body>
-  <!-- The desktop. Everything on this screen is SONET running. -->
-  <div class="desktop" id="desktop">
-    <div class="wallpaper" aria-hidden="true">
-      <div class="light l1"></div>
-      <div class="light l2"></div>
-      <div class="light l3"></div>
-      <div class="grain"></div>
-    </div>
 
-    <header class="menubar">
-      <a class="wordmark" href="/" aria-label="SONET home">
-        <span>S</span><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="50" r="12" fill="currentColor"/></svg><span>NET</span>
-      </a>
-      <span class="menu-now" id="menu-now" aria-live="polite"></span>
-      <span class="menu-right"><span class="menu-time" id="clock-time" aria-hidden="true"></span>
-      <a class="pill small desk-only" data-dl href="https://github.com/shawnmendes123/SONET/releases/latest">
-        <span data-dl-label>Download SONET</span>
-      </a>
-      <button class="pill small phone-only" id="share-link-top">Send me the link</button></span>
-    </header>
+<div class="room" aria-hidden="true"></div>
+<div class="prog" id="prog"></div>
+<header class="topbar">
+  <a class="wm" href="#home" aria-label="SONET home" style="color:inherit;text-decoration:none"><span>S</span><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="50" r="12" fill="currentColor"/></svg><span>NET</span></a>
+  <nav aria-label="Sections"><a href="#tour">Features</a><a href="#cards">Cards</a><a href="#install">Install</a><a href="#how">How it works</a></nav>
+  <a class="dl sm" data-dl href="https://github.com/shawnmendes123/SONET/releases/latest"><span data-dl-label>Download SONET</span></a>
+</header>
 
-    <!-- Live wallpaper: synced lyrics -->
-    <section class="wp-lyrics" aria-label="Lyrics playing on the wallpaper">
-      <div class="wp-track" id="wp-track"></div>
-    </section>
+<main class="deck" id="deck" tabindex="-1">
 
-    <!-- Unboxing: plays on the wallpaper when the song changes -->
-    <div class="unbox" id="unbox" aria-hidden="true">
-      <div class="ub-case"><div class="ub-tray"></div><div class="ub-lid" id="ub-lid"></div></div>
-      <div class="ub-disc"><div class="cd"></div></div>
-    </div>
-
-    <!-- Desktop icons -->
-    <nav class="icons" aria-label="Desktop">
-      <button class="icon" data-open="install" data-dl-icon>
-        <span class="glyph disc-glyph" aria-hidden="true"></span>
-        <span class="name">Install SONET</span>
-      </button>
-      <button class="icon" data-open="card">
-        <span class="glyph thumb" style="background-image:url(/assets/card-roshni.jpg)" aria-hidden="true"></span>
-        <span class="name">Lyric card.jpg</span>
-      </button>
-      <button class="icon" data-open="party">
-        <span class="glyph party-glyph" aria-hidden="true">
-          <svg viewBox="0 0 48 48"><path d="M8 40 18 14l16 16Z" fill="currentColor" opacity=".9"/><path d="M27 12c2-4 6-5 9-3M34 20c4-1 7 1 8 4M30 6l1 3M42 14l-3 1M40 6l-2 3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>
-        </span>
-        <span class="name">Party mode</span>
-      </button>
-      <button class="icon" data-open="recap">
-        <span class="glyph chart-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <span class="name">Your SONET</span>
-      </button>
-      <button class="icon" data-open="readme">
-        <span class="glyph doc-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <span class="name">Read me.txt</span>
-      </button>
-    </nav>
-
-    <!-- Windows -->
-    <article class="win paper" data-win="notes" aria-labelledby="notes-title" style="--x: right; ">
-      <header class="win-bar"><span id="notes-title">SONET.txt</span><button class="win-x" aria-label="Close SONET.txt">×</button></header>
-      <div class="win-body notes">
-        <h1>Your music has words.<br />SONET puts them on your screen.</h1>
-        <p>Play a song in Spotify, Apple Music or YouTube Music and SONET shows the lyrics in time with it, lit by the colours of the cover. This whole page is SONET running.</p>
-        <ul>
-          <li>No login. It listens to what's already playing.</li>
-          <li>A CD, vinyl or cassette opens for every new song.</li>
-          <li>Floating lyrics sit on top of your windows, like the bar on the left.</li>
-          <li>Hindi, Punjabi and Korean in English letters, with translations.</li>
-        </ul>
-        <div class="notes-cta">
-          <a class="pill" data-dl href="https://github.com/shawnmendes123/SONET/releases/latest"><span data-dl-label>Download SONET</span></a>
-          <span class="fine" data-dl-meta>Free. Windows, Mac and Linux.</span>
-        </div>
-        <p class="fine also">Also for <a data-dl-alt="windows" href="https://github.com/shawnmendes123/SONET/releases/latest">Windows</a>, <a data-dl-alt="mac" href="https://github.com/shawnmendes123/SONET/releases/latest">Mac</a> and <a data-dl-alt="linux" href="https://github.com/shawnmendes123/SONET/releases/latest">Linux</a></p>
-      </div>
-    </article>
-
-    <article class="win glass" data-win="player" aria-label="SONET">
-      <header class="win-bar"><span class="wordmark tiny"><span>S</span><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="9"/><circle cx="50" cy="50" r="12" fill="currentColor"/></svg><span>NET</span></span><button class="win-x" aria-label="Close SONET">×</button></header>
-      <div class="win-body player">
-        <img class="pl-art" id="pl-art" src="/assets/cover-glass.jpg" alt="" />
-        <div class="pl-meta">
-          <div class="pl-title" id="pl-title">Glass Weather</div>
-          <div class="pl-artist" id="pl-artist">Lumen Coast</div>
-        </div>
-        <div class="pl-controls">
-          <button class="ctl" id="pl-prev" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z" fill="currentColor"/></svg></button>
-          <button class="ctl play" id="pl-play" aria-label="Pause"><svg viewBox="0 0 24 24" class="i-pause"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" class="i-play"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
-          <button class="ctl" id="pl-next" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z" fill="currentColor"/></svg></button>
-        </div>
-        <div class="pl-bar"><span id="pl-pos">0:00</span><i><b id="pl-fill"></b></i><span id="pl-dur">0:00</span></div>
-        <label class="pl-roman" id="pl-roman-wrap" hidden><input type="checkbox" id="pl-roman" checked /> <span>Romanised</span></label>
-        <div class="pl-line" id="pl-line" hidden></div>
-      </div>
-    </article>
-
-    <article class="win glass" data-win="card" aria-labelledby="card-title" hidden>
-      <header class="win-bar"><span id="card-title">Lyric card.jpg</span><button class="win-x" aria-label="Close Lyric card">×</button></header>
-      <div class="win-body viewer">
-        <img id="card-img" src="/assets/card-roshni.jpg" alt="A SONET lyric card: one line of lyrics on the album's colours, with the cover and song name" />
-        <div class="viewer-side">
-          <p>Right-click any line in SONET to save it as a Story, Post or Square image in the album's colours.</p>
-          <div class="thumbs">
-            <button class="on" data-card="/assets/card-roshni.jpg" aria-label="Hindi lyric card"><img src="/assets/card-roshni.jpg" alt="" /></button>
-            <button data-card="/assets/card-glass.jpg" aria-label="English lyric card"><img src="/assets/card-glass.jpg" alt="" /></button>
-          </div>
-        </div>
-      </div>
-    </article>
-
-    <article class="win glass" data-win="recap" aria-labelledby="recap-title" hidden>
-      <header class="win-bar"><span id="recap-title">Your SONET</span><button class="win-x" aria-label="Close Your SONET">×</button></header>
-      <div class="win-body shot">
-        <img src="/assets/recap.jpg" alt="SONET's weekly recap: hours listened, top song and top artists" />
-        <p>Your weekly and monthly recap, kept only on your computer. Save it as an image to share.</p>
-      </div>
-    </article>
-
-    <article class="win paper" data-win="readme" aria-labelledby="readme-title" hidden>
-      <header class="win-bar"><span id="readme-title">Read me.txt</span><button class="win-x" aria-label="Close Read me">×</button></header>
-      <div class="win-body readme">
-        <h2>Is it free?</h2>
-        <p>Yes. No ads, no account, no tracking. The code is on <a href="https://github.com/shawnmendes123/SONET" target="_blank" rel="noopener">GitHub</a>.</p>
-        <h2>Windows says it protected my PC</h2>
-        <p>SONET isn't code-signed yet, so Windows asks once. Click More info, then Run anyway.</p>
-        <h2>My Mac says it couldn't verify SONET</h2>
-        <p>Click Done, open System Settings, then Privacy &amp; Security, scroll down and click Open Anyway. Once SONET opens, choose This computer and click OK when it asks to see Spotify or Music.</p>
-        <h2>Does it work on my phone?</h2>
-        <p>Not yet. SONET is a computer app: phones don't let one app see what another is playing.</p>
-        <h2>Which music apps work?</h2>
-        <p>On Windows, anything in the media controls: Spotify, Apple Music, YouTube Music in a browser, VLC. On Mac, Spotify and Music. Free Spotify works too.</p>
-        <h2>Where do the lyrics come from?</h2>
-        <p>LRCLIB, a free community database. SONET only shows lyrics that match the song's title, artist and length, and never makes lyrics up.</p>
-        <h2>What does it send anywhere?</h2>
-        <p>Only the song's title, artist, album and length, to find lyrics. Translations, if you turn them on, send the lyric lines. Your history stays on your computer.</p>
-        <p class="fine">SONET is an independent project and isn't affiliated with Spotify, Apple or Google.</p>
-      </div>
-    </article>
-
-    <article class="win paper" data-win="install" aria-labelledby="install-title" hidden>
-      <header class="win-bar"><span id="install-title">Install SONET</span><button class="win-x" aria-label="Close Install SONET">×</button></header>
-      <div class="win-body install">
-        <p class="lead" id="install-lead">Your download is starting.</p>
-        <ol id="install-steps"></ol>
-        <p class="fine">Didn't start? <a data-dl href="https://github.com/shawnmendes123/SONET/releases/latest">Download again</a> or pick a file on <a href="https://github.com/shawnmendes123/SONET/releases/latest" target="_blank" rel="noopener">GitHub</a>.</p>
-      </div>
-    </article>
-
-    <!-- Floating lyrics: stays on top of every window -->
-    <div class="floating" id="floating" role="status" aria-live="off" title="Floating lyrics. Drag me.">
-      <div class="fl-line" id="fl-line"></div>
-      <div class="fl-sub" id="fl-sub"></div>
-    </div>
-
-    <div class="hint" id="hint">Drag the windows around. Double-click the icons.</div>
-
-    <aside class="toast" id="toast" role="dialog" aria-label="Download SONET" hidden>
-      <span class="wordmark tiny"><span>S</span><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="9"/><circle cx="50" cy="50" r="12" fill="currentColor"/></svg><span>NET</span></span>
-      <p>Want this on your own desktop? It's free and takes a minute.</p>
-      <div class="toast-actions">
-        <a class="pill small" data-dl href="https://github.com/shawnmendes123/SONET/releases/latest"><span data-dl-label>Download SONET</span></a>
-        <button class="text-btn" id="toast-close">Not now</button>
-      </div>
-    </aside>
+<!-- 1 -->
+<section class="slide title" id="home" aria-label="SONET">
+  <div class="disc" id="tdisc" role="button" tabindex="0" aria-label="Spin the disc"></div>
+  <h1>SONET</h1>
+  <p class="lead">Music, made visible. A free desktop app that shows the lyrics of whatever you're playing, in time with the song, lit by the colours of its cover.</p>
+  <div class="cta">
+    <a class="dl" data-dl href="https://github.com/shawnmendes123/SONET/releases/latest"><span data-dl-label>Download SONET</span></a>
+    <a class="ghost" href="#tour">Take the tour</a>
   </div>
+  <p class="meta"><span data-dl-meta>Free. Windows, Mac and Linux.</span> Also for <a data-dl-alt="windows" href="https://github.com/shawnmendes123/SONET/releases/latest">Windows</a>, <a data-dl-alt="mac" href="https://github.com/shawnmendes123/SONET/releases/latest">Mac</a> and <a data-dl-alt="linux" href="https://github.com/shawnmendes123/SONET/releases/latest">Linux</a>.</p>
+</section>
 
-  <!-- Phones: SONET is a computer app, so the phone page sends the link onward -->
-  <section class="phone-cta" aria-label="Get SONET on your computer">
-    <h2>SONET runs on your computer.</h2>
-    <p>Send yourself this link and open it on your laptop. It's free for Windows, Mac and Linux.</p>
-    <button class="pill" id="share-link">Send me the link</button>
-    <p class="fine" id="share-status"></p>
-  </section>
-
-  <!-- Party mode -->
-  <div class="party" id="party" hidden>
-    <div class="party-top"><img id="party-art" src="/assets/cover-glass.jpg" alt="" /><div><b id="party-title"></b><span id="party-artist"></span></div></div>
-    <div class="party-now" id="party-now"></div>
-    <div class="party-sub" id="party-sub"></div>
-    <div class="party-next" id="party-next"></div>
-    <button class="text-btn party-exit" id="party-exit">Leave party mode (Esc)</button>
+<!-- 3 -->
+<section class="slide" id="tour" aria-label="Live lyrics">
+  <div class="grid">
+    <div>
+      <p class="k">What it does</p>
+      <h2>Press play. The words land on the beat.</h2>
+      <p class="lead">SONET follows Spotify, Apple Music or YouTube Music with no login, finds synced lyrics, and lights the room with colours taken from the album art. Try the next song: this whole page changes colour.</p>
+      <p class="note">The songs here are made up for the demo.</p>
+    </div>
+    <div class="panel player">
+      <div class="np"><img id="p-art" alt=""><div><b id="p-title"></b><span id="p-artist"></span></div></div>
+      <div class="ly"><div class="ly-in" id="p-ly"></div></div>
+      <div class="ctl">
+        <button class="chip" id="p-play" aria-label="Pause">Pause</button>
+        <div class="pbar"><i id="p-fill"></i></div>
+        <button class="chip" id="p-next">Next song</button>
+      </div>
+    </div>
   </div>
+</section>
 
-  <footer class="foot">
-    <span>Made by <a href="https://www.linkedin.com/in/shawn-mendes-a36a85249/" target="_blank" rel="noopener">Shawn</a>. Lyrics by <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a>.</span>
-    <span><a href="https://github.com/shawnmendes123/SONET" target="_blank" rel="noopener">Source on GitHub</a></span>
-    <span>Not affiliated with Spotify, Apple or Google. Songs on this page are made up for the demo.</span>
-  </footer>
+<!-- 4 -->
+<section class="slide" id="unboxing" aria-label="Unboxing">
+  <div class="grid">
+    <div>
+      <p class="k">The signature moment</p>
+      <h2>Every new song arrives in a case.</h2>
+      <p class="lead">When the track changes, a CD jewel case opens and the disc spins up before the lyrics take over. It's skippable, respects reduced motion, and comes in four styles.</p>
+      <div class="chips" role="group" aria-label="Unboxing style">
+        <button class="chip" data-ub="cd" aria-pressed="true">CD</button>
+        <button class="chip" data-ub="vinyl" aria-pressed="false">Vinyl</button>
+        <button class="chip" data-ub="cassette" aria-pressed="false">Cassette</button>
+        <button class="chip" data-ub="fade" aria-pressed="false">Fade</button>
+      </div>
+    </div>
+    <div class="panel stage cd" id="stage" role="button" tabindex="0" aria-label="Replay the unboxing">
+      <div class="case"><div class="tray"></div><div class="lid"></div></div>
+      <div class="ucd"><div class="disc d"></div></div>
+      <div class="rec"></div><div class="sleeve"></div>
+      <div class="tape"><div class="lbl"><span class="ttl" id="tape-t"></span></div><div class="win"><i class="reel"></i><i class="reel"></i></div></div>
+      <div class="fadeart"></div>
+    </div>
+  </div>
+</section>
 
-  <script src="/download.js" defer></script>
-  <script src="/desktop.js" defer></script>
+<!-- 5 -->
+<section class="slide" id="floating" aria-label="Floating lyrics">
+  <div class="grid">
+    <div>
+      <p class="k">Beyond the window</p>
+      <h2>Lyrics that float over everything.</h2>
+      <p class="lead">A see-through bar stays on top of your other apps. Locked, clicks pass straight through it to whatever's underneath; unlocked, you drag it anywhere. On Windows the lyrics can even become your live wallpaper.</p>
+      <div class="chips" role="group" aria-label="Floating lyrics mode">
+        <button class="chip" id="f-lock" aria-pressed="false">Click-through</button>
+      </div>
+      <p class="note">Drag the bar around the little desktop.</p>
+    </div>
+    <div class="desk" id="desk">
+      <div class="click" id="desk-click"></div>
+      <div class="w" style="left:6%;top:9%;width:52%"><b>Notes</b><p>Slides for Monday. The lyrics bar sits on top of this window and still lets me type underneath.</p></div>
+      <div class="w" style="left:44%;top:34%;width:48%"><b>Browser</b><p>Reading, coding, gaming: the current line stays in the corner of your eye.</p></div>
+      <div class="fl" id="fl"><b id="fl-l"></b><span id="fl-s"></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="slide" id="hindi" aria-label="Romanisation">
+  <div class="grid">
+    <div>
+      <p class="k">For lyrics in other scripts</p>
+      <h2>Hindi in the letters fans actually type.</h2>
+      <p class="lead">SONET romanises Hindi, Punjabi, Korean, Japanese kana, Russian and Greek on the device, with no internet needed. The hard part for Hindi is the silent “a”: written letters carry a vowel that speech often drops.</p>
+      <div class="chips" role="group" aria-label="Pick a word" id="words"></div>
+    </div>
+    <div class="panel" style="padding:28px">
+      <div class="word" id="w-dev"></div>
+      <div class="syl" id="w-syl"></div>
+      <div class="out" id="w-out"></div>
+      <div class="why" id="w-why"></div>
+    </div>
+  </div>
+</section>
+
+<!-- cards -->
+<section class="slide" id="cards" aria-label="Lyric cards and recap">
+  <div class="grid">
+    <div>
+      <p class="k">Share the moment</p>
+      <h2>Turn a line into a card. See your week in music.</h2>
+      <p class="lead">Right-click any lyric and SONET makes a Story, Post or Square image in the album's colours, ready for Instagram. Your listening history stays on your computer and becomes a weekly or monthly recap you can share too.</p>
+      <p class="note">Also in SONET: party mode for a TV, Discord status, and vinyl and cassette unboxings.</p>
+    </div>
+    <div class="cards">
+      <img src="/assets/card-roshni.jpg" alt="A lyric card with a Hindi line, its romanised version and translation, in orange album colours" loading="lazy">
+      <img src="/assets/card-glass.jpg" alt="A lyric card reading We were weather, we were glass, in violet album colours" loading="lazy">
+      <div class="panel" style="padding:18px;align-self:stretch;display:flex;flex-direction:column;justify-content:flex-end"><b style="color:#fff;font-size:18px">Story, Post, Square</b><span class="note" style="margin-top:6px">Saved straight to Pictures, or copied to paste anywhere.</span></div>
+      <img class="wide" src="/assets/recap.jpg" alt="SONET's weekly recap: 2.1 hours listened, top song and top artists" loading="lazy">
+    </div>
+  </div>
+</section>
+
+<!-- install -->
+<section class="slide" id="install" aria-label="Install">
+  <div class="grid">
+    <div>
+      <p class="k">Get it running</p>
+      <h2>Three steps, about a minute.</h2>
+      <div class="tabs" role="group" aria-label="Your computer">
+        <button class="chip" data-os="windows" aria-pressed="true">Windows</button>
+        <button class="chip" data-os="mac" aria-pressed="false">Mac</button>
+        <button class="chip" data-os="linux" aria-pressed="false">Linux</button>
+      </div>
+      <ol class="steps" id="install-steps"></ol>
+      <div class="cta" style="justify-content:flex-start"><a class="dl" data-dl href="https://github.com/shawnmendes123/SONET/releases/latest"><span data-dl-label>Download SONET</span></a></div>
+    </div>
+    <div class="faq">
+      <details><summary>Is it free?</summary><p>Yes. No ads, no account, no tracking, and the code is open on GitHub. Installed copies update themselves.</p></details>
+      <details><summary>Windows says it protected my PC</summary><p>SONET isn't code-signed yet, so Windows asks once. Click More info, then Run anyway.</p></details>
+      <details><summary>My Mac says it couldn't verify SONET</summary><p>Click Done, open System Settings, then Privacy &amp; Security, and click Open Anyway. Then choose This computer and click OK when SONET asks to see Spotify or Music.</p></details>
+      <details><summary>Which music apps work?</summary><p>On Windows, anything in the media controls: Spotify, Apple Music, YouTube Music in a browser, VLC. On Mac, Spotify and Music. Free Spotify works too.</p></details>
+      <details><summary>Does it work on my phone?</summary><p>Not yet. SONET is a computer app: phones don't let one app see what another is playing. Send yourself this link and open it on your laptop.</p></details>
+      <details><summary>What does it send anywhere?</summary><p>Only the song's title, artist, album and length, to find lyrics. Translations, if you turn them on, send the lyric lines. Your history never leaves your computer.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="slide" id="timing" aria-label="Sync engine">
+  <div class="grid">
+    <div>
+      <p class="k">The engineering</p>
+      <h2>Keeping time with a player you can only poll.</h2>
+      <p class="lead">Music apps report the position about once a second, late. Showing the raw number makes lyrics stutter and lag. SONET's clock adds half the round-trip, eases small drift in, snaps on big jumps, and never runs backwards.</p>
+      <label class="sl" for="lat">Network delay: <b id="lat-v">180</b> ms</label>
+      <input type="range" id="lat" min="0" max="600" step="10" value="180">
+      <div class="stat"><div><b id="e-naive">0</b><span>ms average error, raw polling</span></div><div><b id="e-sonet">0</b><span>ms average error, SONET clock</span></div></div>
+    </div>
+    <div class="panel chart">
+      <div class="legend"><span><i style="background:#ff7a9c"></i>Raw position</span><span><i style="background:var(--glow)"></i>SONET clock</span><span><i style="background:rgba(255,255,255,.4)"></i>True position</span></div>
+      <svg id="sync" role="img" aria-label="Timing error over ten seconds"></svg>
+    </div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="slide" id="trust" aria-label="Lyrics you can trust">
+  <div class="grid">
+    <div>
+      <p class="k">Never show the wrong words</p>
+      <h2>Every match is checked before it's shown.</h2>
+      <p class="lead">Lyrics come from LRCLIB, a free community database. Some entries are placeholders with perfectly even timing, like a metronome. SONET measures the spacing and skips those, and grades every match against the song's real length.</p>
+      <div class="rules">
+        <div><b>Within 3 s</b><span>Exact match: shown as synced.</span></div>
+        <div><b>Within 25 s</b><span>Another version: shown, marked approximate.</span></div>
+        <div><b>Even spacing</b><span>Machine-timed: skipped for a better entry.</span></div>
+      </div>
+    </div>
+    <div class="panel lanes">
+      <div class="lane"><small><span>Human-timed entry</span><span>spacing varies 31%</span></small><div class="ticks" id="t-good"></div><span class="verdict ok">Shown</span></div>
+      <div class="lane bad"><small><span>Placeholder entry, first line at 0:00</span><span>spacing varies 2%</span></small><div class="ticks" id="t-bad"></div><span class="verdict no">Skipped</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section class="slide" id="how" aria-label="Architecture">
+  <div class="grid">
+    <div>
+      <p class="k">How it's built</p>
+      <h2>Native where it matters, web where it shines.</h2>
+      <p class="lead">For the curious: a Tauri 2 shell in Rust talks to the operating system; a React interface draws everything you see. Click a part to see what it does.</p>
+      <div class="detail" id="a-detail" aria-live="polite"></div>
+    </div>
+    <div class="panel arch" id="arch"></div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="slide" id="shipped" aria-label="Shipped">
+  <div style="max-width:1240px;margin:0 auto;width:100%">
+    <p class="k">Where it is today</p>
+    <h2>Shipped, signed and self-updating.</h2>
+    <div class="nums">
+      <div><b>3 MB</b><span>Windows installer</span></div>
+      <div><b>3</b><span>Systems: Windows, Mac, Linux</span></div>
+      <div><b>50</b><span>Automated tests across the app and Rust core</span></div>
+      <div><b>12</b><span>Features added in version 1.1</span></div>
+    </div>
+    <div class="tl">
+      <div><b>1.0, 11 Dec</b>First release, built by GitHub Actions for all three systems</div>
+      <div><b>No-login mode</b>Works around Spotify's 5-user limit by reading the system's media controls</div>
+      <div><b>1.1, 19 Dec</b>Lyric cards, floating lyrics, wallpaper, party mode, recaps, translations</div>
+      <div><b>Signed updates</b>Installed copies update themselves from now on</div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 -->
+<section class="slide end" id="download" aria-label="Download">
+  <div class="disc" style="width:min(24vh,180px);margin-bottom:28px"></div>
+  <h2>Your music has words. See them.</h2>
+  <p class="lead">Free for Windows, Mac and Linux. Open source, and it updates itself.</p>
+  <div class="cta"><a class="dl" data-dl href="https://github.com/shawnmendes123/SONET/releases/latest"><span data-dl-label>Download SONET</span></a><a class="ghost" href="https://github.com/shawnmendes123/SONET">Source on GitHub</a></div>
+  <p class="meta" data-dl-meta>Free. Windows, Mac and Linux.</p>
+  <p class="foot">Made by <a href="https://www.linkedin.com/in/shawn-mendes-a36a85249/">Shawn</a>. Lyrics from <a href="https://lrclib.net">LRCLIB</a>. Not affiliated with Spotify, Apple or Google. The songs on this page are made up for the demo.</p>
+</section>
+</main>
+
+<nav class="bar" aria-label="Slides">
+  <span style="margin-right:auto;font-size:13px;color:var(--ash)" class="fs">Use ← → or swipe</span>
+  <button class="nav" id="prev" aria-label="Previous slide"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <span class="count" id="count">1</span>
+  <button class="nav" id="next" aria-label="Next slide"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</nav>
+
+<script src="/download.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const root=document.documentElement;
+const COVERS={glass:"/assets/cover-glass.jpg",paper:"/assets/cover-paper.jpg",roshni:"/assets/cover-roshni.jpg"};
+const SONGS=[
+ {t:"Glass Weather",a:"Lumen Coast",c:COVERS.glass,col:["#7b4dff","#e0468a","#3a3fb4"],len:30000,l:[[0,"I left the window open for the rain"],[4300,"It never knocks, it only writes your name"],[8800,"Across the glass in letters made of light"],[13300,"And I read them every night"],[17800,"We were weather, we were glass"],[22000,"Every storm was built to pass"],[26200,"Hold the colour, hold the blue"]]},
+ {t:"Roshni",a:"Aasmaan",c:COVERS.roshni,col:["#f2953a","#c2491d","#7a2e5c"],len:27000,l:[[0,"रात की रोशनी में","Raat ki roshni mein"],[4500,"तेरा नाम लिखा है","Tera naam likha hai"],[9000,"हवा में खुशबू है","Hava mein khushbu hai"],[13500,"दिल ने सब कहा है","Dil ne sab kaha hai"],[18000,"चलो आज फिर से","Chalo aaj phir se"],[22500,"सपनों में मिलते हैं","Sapnon mein milte hain"]]},
+ {t:"Paper Satellites",a:"Saint Marlowe",c:COVERS.paper,col:["#e4572e","#f2b84b","#8a3324"],len:30000,l:[[0,"Paper satellites over the city"],[4600,"Folded from the letters that I never sent"],[9800,"Every one a little bit brighter"],[14200,"Every one a promise that I meant"],[18800,"So throw them up, throw them up"],[22600,"Let the night be the envelope"],[26600,"If you catch one, read it slow"]]}
+];
+
+/* ---------- deck navigation ---------- */
+const deck=$("#deck"),slides=$$(".slide"),N=slides.length;
+let cur=0;
+const go=i=>{i=Math.max(0,Math.min(N-1,i));slides[i].scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",inline:"start",block:"nearest"})};
+$("#prev").onclick=()=>go(cur-1);$("#next").onclick=()=>go(cur+1);
+addEventListener("keydown",e=>{
+ if(e.target.matches("input"))return;
+ if(["ArrowRight","PageDown"," "].includes(e.key)){e.preventDefault();go(cur+1)}
+ if(["ArrowLeft","PageUp"].includes(e.key)){e.preventDefault();go(cur-1)}
+ if(e.key==="Home")go(0);if(e.key==="End")go(N-1);
+});
+// Slides are linkable: #install, #hindi, …
+const byHash=()=>{const el=location.hash&&document.getElementById(location.hash.slice(1));if(el&&el.classList.contains("slide"))el.scrollIntoView({behavior:"auto",inline:"start",block:"nearest"})};
+addEventListener("hashchange",byHash);setTimeout(byHash,50);
+const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting&&e.intersectionRatio>.6){cur=slides.indexOf(e.target);$("#count").textContent=`${cur+1} / ${N}`;if(e.target.id&&location.hash!=="#"+e.target.id)history.replaceState(null,"",cur?"#"+e.target.id:location.pathname);$("#prog").style.width=`${(cur+1)/N*100}%`;onSlide(cur)}},{root:deck,threshold:[.6]});
+slides.forEach(s=>io.observe(s));
+// In-page links scroll the deck sideways instead of jumping.
+document.addEventListener("click",e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const el=document.getElementById(a.getAttribute("href").slice(1));if(el&&el.classList.contains("slide")){e.preventDefault();el.scrollIntoView({behavior:"smooth",inline:"start",block:"nearest"})}});
+
+/* ---------- colour ---------- */
+const setColors=c=>c.forEach((v,k)=>root.style.setProperty(`--c${k+1}`,v));
+
+/* ---------- 1. title disc ---------- */
+const td=$("#tdisc");
+const spinUp=()=>{td.classList.add("fast");setTimeout(()=>td.classList.remove("fast"),1600)};
+td.onclick=spinUp;td.onkeydown=e=>(e.key==="Enter"||e.key===" ")&&(e.preventDefault(),spinUp());
+
+/* ---------- phones: SONET is a computer app, so send the link onward ---------- */
+if(window.SONET_DL?.os==="phone"){
+ $$("[data-dl]").forEach(a=>{a.removeAttribute("target");a.href="#";const l=a.querySelector("[data-dl-label]");if(l){l.removeAttribute("data-dl-label");l.textContent="Send me the link"}
+  a.addEventListener("click",async e=>{e.preventDefault();const url="https://sonet-site.vercel.app";
+   try{if(navigator.share){await navigator.share({title:"SONET",text:"Lyrics on my desktop, in time with the song. Free:",url});return}
+    await navigator.clipboard.writeText(url);l&&(l.textContent="Link copied")}catch{l&&(l.textContent="Open it on your computer")}})});
+ $$("[data-dl-meta]").forEach(m=>{m.removeAttribute("data-dl-meta");m.textContent="SONET runs on Windows, Mac and Linux computers."});
+}
+/* ---------- install tabs ---------- */
+$$("[data-os]").forEach(b=>b.onclick=()=>{$$("[data-os]").forEach(x=>x.setAttribute("aria-pressed",x===b));window.SONET_DL?.showSteps(b.dataset.os)});
+const myOs=window.SONET_DL?.os;if(myOs&&myOs!=="phone")$$("[data-os]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.os===myOs));
+
+/* ---------- 3. player ---------- */
+const P={i:0,start:performance.now(),paused:null,act:-1};
+const pos=()=>((P.paused??performance.now())-P.start);
+function loadSong(){
+ const s=SONGS[P.i];setColors(s.col);
+ $("#p-art").src=s.c;$("#p-title").textContent=s.t;$("#p-artist").textContent=s.a;
+ $("#p-ly").innerHTML=s.l.map(l=>`<div>${l[1]}${l[2]?`<small>${l[2]}</small>`:""}</div>`).join("");
+ P.act=-1;root.style.setProperty("--cover",`url(${s.c})`);$("#tape-t").textContent=s.t;
+}
+function tickP(){
+ const s=SONGS[P.i];let t=pos();
+ if(t>=s.len&&P.paused===null){P.i=(P.i+1)%SONGS.length;P.start=performance.now();loadSong();t=0}
+ let idx=0;s.l.forEach((l,k)=>{if(t>=l[0])idx=k});
+ if(idx!==P.act){P.act=idx;const rows=$$("#p-ly div");rows.forEach((r,k)=>r.classList.toggle("on",k===idx));
+  const r=rows[idx];if(r)$("#p-ly").style.transform=`translateY(${$(".ly").clientHeight*.42-r.offsetTop-r.offsetHeight/2}px)`;
+  updateFloat();}
+ $("#p-fill").style.width=`${Math.min(100,t/s.len*100)}%`;
+ requestAnimationFrame(tickP);
+}
+$("#p-play").onclick=e=>{if(P.paused===null){P.paused=performance.now();e.target.textContent="Play";e.target.setAttribute("aria-label","Play")}else{P.start+=performance.now()-P.paused;P.paused=null;e.target.textContent="Pause";e.target.setAttribute("aria-label","Pause")}};
+$("#p-next").onclick=()=>{P.i=(P.i+1)%SONGS.length;P.start=performance.now();if(P.paused!==null)P.paused=P.start;loadSong()};
+
+/* ---------- 4. unboxing ---------- */
+const stage=$("#stage");let ub="cd";
+const runUb=()=>{stage.className="panel stage";void stage.offsetWidth;stage.classList.add(ub)};
+$$("[data-ub]").forEach(b=>b.onclick=()=>{ub=b.dataset.ub;$$("[data-ub]").forEach(x=>x.setAttribute("aria-pressed",x===b));runUb()});
+stage.onclick=runUb;stage.onkeydown=e=>(e.key==="Enter"||e.key===" ")&&(e.preventDefault(),runUb());
+
+/* ---------- 5. floating lyrics ---------- */
+const fl=$("#fl"),desk=$("#desk");
+function updateFloat(){const s=SONGS[P.i],l=s.l[Math.max(0,P.act)],n=s.l[Math.max(0,P.act)+1];$("#fl-l").textContent=l[1];$("#fl-s").textContent=l[2]||(n?n[1]:"")}
+{let sx,sy,ox,oy,id=null;
+ fl.addEventListener("pointerdown",e=>{id=e.pointerId;fl.setPointerCapture(id);const r=fl.getBoundingClientRect(),d=desk.getBoundingClientRect();sx=e.clientX;sy=e.clientY;ox=r.left-d.left;oy=r.top-d.top;fl.style.cursor="grabbing"});
+ fl.addEventListener("pointermove",e=>{if(e.pointerId!==id)return;const d=desk.getBoundingClientRect();const x=Math.max(0,Math.min(d.width-fl.offsetWidth,ox+e.clientX-sx)),y=Math.max(0,Math.min(d.height-fl.offsetHeight,oy+e.clientY-sy));Object.assign(fl.style,{left:x+"px",top:y+"px",bottom:"auto",transform:"none"})});
+ const up=e=>{if(e.pointerId===id){id=null;fl.style.cursor=""}};fl.addEventListener("pointerup",up);fl.addEventListener("pointercancel",up);}
+$("#f-lock").onclick=e=>{const on=e.currentTarget.getAttribute("aria-pressed")!=="true";e.currentTarget.setAttribute("aria-pressed",on);desk.classList.toggle("locked",on)};
+
+/* ---------- 6. romanise ---------- */
+const WORDS=[
+ {d:"समझना",m:"to understand",s:[["स","sa"],["म","ma"],["झ","jh",1],["ना","na"]],o:"samajhna",w:"The “a” after jh is dropped: it sits between two spoken vowels and the next letter has its own vowel."},
+ {d:"ज़िंदगी",m:"life",s:[["ज़ि","zi"],["ं","n"],["द","da"],["गी","gi"]],o:"zindagi",w:"Here the “a” after d stays: the syllable before it is closed by the nasal n, so the rule doesn't apply."},
+ {d:"प्यार",m:"love",s:[["प्","p"],["या","yaa"],["र","r",1]],o:"pyaar",w:"A word-final “a” is silent in Hindi, and a long ā in the middle reads as “aa”."},
+ {d:"दिल",m:"heart",s:[["दि","di"],["ल","l",1]],o:"dil",w:"Final “a” drops: दिल is “dil”, not “dila”."},
+ {d:"हमेशा",m:"always",s:[["ह","ha"],["मे","me"],["शा","sha"]],o:"hamesha",w:"The first syllable always keeps its vowel, and a long ā at the end of a word reads as a short “a”."}
+];
+$("#words").innerHTML=WORDS.map((w,i)=>`<button class="chip" data-w="${i}" aria-pressed="${i===0}">${w.d}</button>`).join("");
+function showWord(i){const w=WORDS[i];$("#w-dev").textContent=w.d;
+ $("#w-syl").innerHTML=w.s.map(s=>`<div class="${s[2]?"drop":""}"><big>${s[0]}</big><span>${s[2]?`${s[1]}<s>a</s>`:s[1]}</span></div>`).join("");
+ $("#w-out").textContent=`${w.o}  (${w.m})`;$("#w-why").textContent=w.w;
+ $$("[data-w]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.w==i))}
+$("#words").onclick=e=>{const b=e.target.closest("[data-w]");if(b)showWord(+b.dataset.w)};
+showWord(0);
+
+/* ---------- 7. sync chart ---------- */
+const svg=$("#sync"),lat=$("#lat");
+let seed=7;const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
+function simulate(L){
+ // True playback over 10 s; polls every ~1000 ms (±150 jitter) that arrive L ms late (±25%).
+ seed=7;const polls=[];let t=300;while(t<10000){const delay=L*(.75+rnd()*.5);polls.push({at:t+delay,val:t});t+=850+rnd()*300}
+ const naive=[],smooth=[];let clk=null,base=0,lastShown=0;
+ for(let x=0;x<=10000;x+=20){
+  const got=polls.filter(p=>p.at<=x);const last=got[got.length-1];
+  naive.push(last?last.val:0);
+  if(last&&last!==clk){const est=last.val+(x-last.at)+L/2;const cur=clk?base+(x-clk.when):est;const diff=est-cur;
+   if(!clk||Math.abs(diff)>700){base=est}else{base=cur+diff*0.35}clk={...last,when:x}}
+  let v=clk?base+(x-clk.when):0;v=Math.max(v,lastShown);lastShown=v;smooth.push(v)}
+ const err=a=>Math.round(a.reduce((s,v,k)=>s+Math.abs(v-k*20),0)/a.length);
+ return{naive,smooth,en:err(naive),es:err(smooth)}
+}
+function draw(){
+ const W=svg.clientWidth||600,H=260,L=+lat.value;$("#lat-v").textContent=L;
+ const {naive,smooth,en,es}=simulate(L);$("#e-naive").textContent=en;$("#e-sonet").textContent=es;
+ // plot error (shown minus true) in ms, window 3–9 s
+ const x0=3000,x1=9000,ymax=1400;const X=t=>(t-x0)/(x1-x0)*(W-40)+30,Y=e=>H/2-e/ymax*(H/2-16);
+ const path=a=>a.map((v,k)=>[k*20,v]).filter(p=>p[0]>=x0&&p[0]<=x1).map((p,k)=>`${k?"L":"M"}${X(p[0]).toFixed(1)},${Y(p[1]-p[0]).toFixed(1)}`).join("");
+ const glow=getComputedStyle(root).getPropertyValue("--glow")||"#b9a2ff";
+ svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+ svg.innerHTML=`<line x1="30" x2="${W-10}" y1="${Y(0)}" y2="${Y(0)}" stroke="rgba(255,255,255,.4)" stroke-dasharray="4 5"/>
+ <text x="30" y="${Y(0)-8}" fill="#9a98a6" font-size="12">on time</text>
+ <text x="30" y="${Y(-1000)+4}" fill="#9a98a6" font-size="12">1 s late</text>
+ <path d="${path(naive)}" fill="none" stroke="#ff7a9c" stroke-width="2"/>
+ <path d="${path(smooth)}" fill="none" stroke="#c9b6ff" stroke-width="3"/>`;
+}
+lat.oninput=draw;const ro=new ResizeObserver(draw);ro.observe(svg);
+
+/* ---------- 8. trust ticks ---------- */
+const good=[2.1,6.8,10.2,15.9,18.4,23.7,26.1,31.8,35.2,38.9],bad=[0,5.2,10.4,15.6,20.8,26,31.2,36.4];
+const ticks=(el,a)=>{el.innerHTML=a.map(v=>`<i style="left:${v/42*100}%"></i>`).join("")};
+ticks($("#t-good"),good);ticks($("#t-bad"),bad);
+
+/* ---------- 9. architecture ---------- */
+const NODES=[
+ ["Your music app","Spotify, Apple Music, YouTube Music","SONET never touches audio. It only reads what the app already tells the system: title, artist, position."],
+ ["Windows media session","No-login mode on Windows","Rust reads Windows' Global Media Controls, the same source as the volume flyout, so any player works with no account."],
+ ["AppleScript","No-login mode on Mac","On macOS, SONET asks Spotify or Music what's playing through their official scripting interface, after a one-time permission prompt."],
+ ["Spotify Web API","Optional account mode","OAuth with PKCE: no secret in the app, and the refresh token lives in the system keychain, never in files or logs."],
+ ["Rust core (Tauri 2)","Native shell, 3 MB","Windows, tray, floating and wallpaper windows, keychain, the LRCLIB publish challenge and Discord status, all in Rust."],
+ ["LRCLIB","Community lyrics","Searched by title, artist and length; every match is graded, and listeners can send corrected timing back."],
+ ["Playback clock","Sync engine","Turns once-a-second polls into a smooth, never-backwards position, with per-song timing nudges."],
+ ["React interface","What you see","Unboxing in GSAP, spring-scrolled lyrics, album palette extraction, lyric cards drawn on a canvas."],
+ ["GitHub Actions","Builds and updates","Every release builds Windows, Mac and Linux installers and a signed update manifest automatically."]
+];
+$("#arch").innerHTML=`<div class="row-l">Where the song comes from</div>`+NODES.slice(0,4).map((n,i)=>node(n,i)).join("")+`<div class="row-l">Inside SONET</div>`+NODES.slice(4).map((n,i)=>node(n,i+4)).join("");
+function node(n,i){return`<button class="node" data-n="${i}" aria-pressed="false"><b>${n[0]}</b><span>${n[1]}</span></button>`}
+function pick(i){$$(".node").forEach(b=>b.setAttribute("aria-pressed",b.dataset.n==i));const n=NODES[i];$("#a-detail").innerHTML=`<b></b><p></p>`;$("#a-detail b").textContent=n[0];$("#a-detail p").textContent=n[2]}
+$("#arch").onclick=e=>{const b=e.target.closest(".node");if(b)pick(+b.dataset.n)};
+pick(4);
+
+/* ---------- per-slide hooks ---------- */
+function onSlide(i){const id=slides[i].id;if(id==="unboxing")runUb();if(id==="timing")draw()}
+
+loadSong();requestAnimationFrame(tickP);
+}
+</script>
 </body>
 </html>

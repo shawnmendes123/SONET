@@ -17,11 +17,11 @@
     ],
     mac: [
       "Open the <b>.dmg</b> and drag SONET into Applications.",
-      "Open SONET. If macOS says it couldn't verify it, click <b>Done</b>, then go to <b>System Settings › Privacy &amp; Security</b> and click <b>Open Anyway</b>.",
+      "Open SONET. If macOS says it couldn't verify it, click <b>Done</b>, then go to <b>System Settings</b>, then <b>Privacy &amp; Security</b>, and click <b>Open Anyway</b>.",
       "Choose <b>This computer</b> and click <b>OK</b> when macOS asks to let SONET see Spotify or Music.",
     ],
     linux: [
-      "Make the <b>.AppImage</b> executable (right-click › Properties › Allow executing) and open it.",
+      "Make the <b>.AppImage</b> executable (right-click, Properties, Allow executing) and open it.",
       "Choose <b>My Spotify account</b> and follow the five-minute setup.",
       "Play a song. The lyrics take it from there.",
     ],
@@ -30,6 +30,11 @@
   const links = { windows: null, mac: null, linux: null };
   let mine = null;
   let meta = "";
+
+  const showSteps = (which) => {
+    const steps = document.getElementById("install-steps");
+    if (steps) steps.innerHTML = STEPS[which].map((s) => `<li><span>${s}</span></li>`).join("");
+  };
 
   const setLabels = () => {
     const target = os === "phone" ? null : os;
@@ -45,8 +50,7 @@
     });
     document.querySelectorAll("[data-dl-meta]").forEach((el) => (el.textContent = meta || "Free. Windows, Mac and Linux."));
     document.querySelectorAll("[data-dl-alt]").forEach((a) => (a.href = links[a.dataset.dlAlt] ?? RELEASES));
-    const steps = document.getElementById("install-steps");
-    if (steps) steps.innerHTML = STEPS[target ?? "windows"].map((s) => `<li>${s}</li>`).join("");
+    showSteps(target ?? "windows");
     const lead = document.getElementById("install-lead");
     if (lead && target) lead.textContent = `Your ${NAME[target]} download is starting. Then:`;
   };
@@ -76,6 +80,7 @@
   // Used by the desktop's "Install SONET" icon.
   window.SONET_DL = {
     os,
+    showSteps,
     start() {
       if (mine) location.href = mine;
       else window.open(RELEASES, "_blank", "noopener");
