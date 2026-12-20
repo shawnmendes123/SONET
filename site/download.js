@@ -57,25 +57,45 @@
 
   setLabels();
 
-  fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } })
+  // Newest published release that already has the installer. Right after a
+  // release is published its files take ~15 minutes to build, so "latest"
+  // can briefly have none; the previous version is offered until then.
+  let pending = true;
+  const ready = fetch(`https://api.github.com/repos/${REPO}/releases?per_page=10`, { headers: { Accept: "application/vnd.github+json" } })
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-    .then((rel) => {
-      const assets = rel.assets ?? [];
-      const find = (re) => assets.find((a) => re.test(a.name));
-      const w = find(/x64-setup\.exe$/i) ?? find(/\.msi$/i);
-      const m = find(/\.dmg$/i);
-      const l = find(/\.AppImage$/i) ?? find(/\.deb$/i);
-      links.windows = w?.browser_download_url ?? null;
-      links.mac = m?.browser_download_url ?? null;
-      links.linux = l?.browser_download_url ?? null;
-      const a = os === "phone" ? null : { windows: w, mac: m, linux: l }[os];
-      if (a) {
-        mine = a.browser_download_url;
-        meta = `Free. Version ${rel.tag_name.replace(/^v/, "")}, ${(a.size / 1048576).toFixed(1)} MB.`;
+    .then((list) => {
+      const releases = (Array.isArray(list) ? list : []).filter((r) => !r.draft && !r.prerelease);
+      const pick = (re, alt) => {
+        for (const rel of releases) {
+          const a = (rel.assets ?? []).find((x) => re.test(x.name)) ?? (alt && (rel.assets ?? []).find((x) => alt.test(x.name)));
+          if (a) return { a, tag: rel.tag_name };
+        }
+        return null;
+      };
+      const w = pick(/x64-setup\.exe$/i, /\.msi$/i);
+      const m = pick(/\.dmg$/i);
+      const l = pick(/\.AppImage$/i, /\.deb$/i);
+      links.windows = w?.a.browser_download_url ?? null;
+      links.mac = m?.a.browser_download_url ?? null;
+      links.linux = l?.a.browser_download_url ?? null;
+      const hit = os === "phone" ? null : { windows: w, mac: m, linux: l }[os];
+      if (hit) {
+        mine = hit.a.browser_download_url;
+        meta = `Free. Version ${hit.tag.replace(/^v/, "")}, ${(hit.a.size / 1048576).toFixed(1)} MB.`;
       }
       setLabels();
     })
-    .catch(() => {});
+    .catch(() => {})
+    .finally(() => (pending = false));
+
+  // A click that lands before GitHub has answered waits for it, rather than
+  // falling through to the releases page.
+  document.addEventListener("click", (e) => {
+    const a = e.target instanceof Element ? e.target.closest("[data-dl]") : null;
+    if (!a || mine || !pending || os === "phone") return;
+    e.preventDefault();
+    ready.then(() => (location.href = mine ?? RELEASES));
+  });
 
   // Used by the desktop's "Install SONET" icon.
   window.SONET_DL = {
@@ -83,6 +103,7 @@
     showSteps,
     start() {
       if (mine) location.href = mine;
+      else if (pending) ready.then(() => (location.href = mine ?? RELEASES));
       else window.open(RELEASES, "_blank", "noopener");
     },
   };
