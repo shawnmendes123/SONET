@@ -150,7 +150,7 @@ fn send(msg: Msg) {
 
 /// The frontend builds the activity object; Rust only delivers it.
 #[tauri::command]
-pub fn discord_set(client_id: String, activity: Value) -> Result<(), String> {
+pub async fn discord_set(client_id: String, activity: Value) -> Result<(), String> {
     if client_id.is_empty() || !client_id.chars().all(|c| c.is_ascii_digit()) {
         return Err("That doesn't look like a Discord Application ID.".into());
     }
@@ -159,7 +159,7 @@ pub fn discord_set(client_id: String, activity: Value) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn discord_clear() {
+pub async fn discord_clear() {
     send(Msg::Clear);
 }
 
@@ -178,6 +178,6 @@ mod tests {
 
     #[test]
     fn rejects_non_numeric_ids() {
-        assert!(discord_set("abc".into(), Value::Null).is_err());
+        assert!(tauri::async_runtime::block_on(discord_set("abc".into(), Value::Null)).is_err());
     }
 }

@@ -21,9 +21,10 @@ const settings = () => useSettings.getState();
 
 export async function setFloating(on: boolean) {
   if (on) {
+    // Flip the switch straight away; it flips back with a message if the bar can't open.
+    useSettings.setState({ floating: true });
     try {
       await overlay.open(settings().floatingGeometry, settings().floatingLocked);
-      useSettings.setState({ floating: true });
       if (settings().floatingLocked) app().toast("Floating lyrics on. Unlock from the tray icon or Settings to move them.");
     } catch (e) {
       useSettings.setState({ floating: false });
@@ -45,9 +46,9 @@ export async function setFloatingLocked(locked: boolean) {
 
 export async function setWallpaper(on: boolean) {
   if (on) {
+    useSettings.setState({ wallpaper: true });
     try {
       await wallpaper.start();
-      useSettings.setState({ wallpaper: true });
     } catch (e) {
       useSettings.setState({ wallpaper: false });
       app().toast(String((e as Error)?.message ?? e), "warn");

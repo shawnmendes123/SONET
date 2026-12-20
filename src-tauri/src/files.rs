@@ -15,7 +15,7 @@ fn clean(name: &str) -> String {
 
 /// Writes a PNG into Pictures/SONET and returns its full path.
 #[tauri::command]
-pub fn save_png(app: AppHandle, name: String, data_base64: String) -> Result<String, String> {
+pub async fn save_png(app: AppHandle, name: String, data_base64: String) -> Result<String, String> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data_base64.trim_start_matches("data:image/png;base64,"))
         .map_err(|_| "The image data was invalid.".to_string())?;

@@ -532,7 +532,7 @@ function Extras() {
 
       <div className="s-sub">Live wallpaper</div>
       <Row label="Lyrics as your wallpaper" hint={wallOk ? "The album-lit room and lyrics sit behind your desktop icons." : "Available on Windows."}>
-        <Switch label="Live wallpaper" checked={s.wallpaper} onChange={(v) => void setWallpaper(v)} />
+        <Switch label="Live wallpaper" checked={s.wallpaper} disabled={!wallOk} onChange={(v) => void setWallpaper(v)} />
       </Row>
 
       <div className="s-sub">Party mode</div>

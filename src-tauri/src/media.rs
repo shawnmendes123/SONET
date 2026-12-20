@@ -104,9 +104,32 @@ mod imp {
         e.message().to_string()
     }
 
+    /// Waits for a WinRT async call, but never forever: past `ms` the call is
+    /// cancelled. Players sometimes leave these hanging (cover art during a
+    /// track change, a frozen browser tab), and a blocked `.join()` used to
+    /// leave a thread stuck for good.
+    macro_rules! wait {
+        ($op:expr, $ms:expr) => {{
+            let op = $op.map_err(err)?;
+            let deadline = std::time::Instant::now() + std::time::Duration::from_millis($ms);
+            loop {
+                // AsyncStatus: 0 started, 1 completed, 2 cancelled, 3 error.
+                let st = op.Status().map_err(err)?.0;
+                if st != 0 {
+                    break op.GetResults().map_err(err);
+                }
+                if std::time::Instant::now() >= deadline {
+                    let _ = op.Cancel();
+                    break Err("Windows' media session didn't answer in time.".to_string());
+                }
+                std::thread::sleep(std::time::Duration::from_millis(4));
+            }
+        }};
+    }
+
     /// Prefer whatever is actually playing; then Spotify; then Windows' "current" session.
     fn pick_session() -> Result<Option<Session>, String> {
-        let mgr = Manager::RequestAsync().map_err(err)?.join().map_err(err)?;
+        let mgr = wait!(Manager::RequestAsync(), 1000)?;
         let sessions = mgr.GetSessions().map_err(err)?;
         let n = sessions.Size().map_err(err)?;
         let mut spotify = None;
@@ -137,14 +160,14 @@ mod imp {
 
     fn artwork(props: &windows::Media::Control::GlobalSystemMediaTransportControlsSessionMediaProperties) -> Option<String> {
         let thumb = props.Thumbnail().ok()?;
-        let stream = thumb.OpenReadAsync().ok()?.join().ok()?;
+        let stream = (|| -> Result<_, String> { wait!(thumb.OpenReadAsync(), 700) })().ok()?;
         let size = stream.Size().ok()? as u32;
         if size == 0 || size > 8 * 1024 * 1024 {
             return None;
         }
         let mime = stream.ContentType().map(|h| h.to_string()).unwrap_or_default();
         let reader = DataReader::CreateDataReader(&stream).ok()?;
-        reader.LoadAsync(size).ok()?.join().ok()?;
+        (|| -> Result<_, String> { wait!(reader.LoadAsync(size), 700) })().ok()?;
         let mut buf = vec![0u8; size as usize];
         reader.ReadBytes(&mut buf).ok()?;
         let mime = if mime.starts_with("image/") { mime } else { "image/png".into() };
@@ -153,7 +176,7 @@ mod imp {
 
     pub fn snapshot(with_artwork: bool) -> Result<Option<MediaSnapshot>, String> {
         let Some(session) = pick_session()? else { return Ok(None) };
-        let props = session.TryGetMediaPropertiesAsync().map_err(err)?.join().map_err(err)?;
+        let props = wait!(session.TryGetMediaPropertiesAsync(), 1000)?;
         let title = props.Title().map(|h| h.to_string()).unwrap_or_default();
         if title.trim().is_empty() {
             return Ok(None);
@@ -208,7 +231,7 @@ mod imp {
             "seek" => s.TryChangePlaybackPositionAsync(position_ms.unwrap_or(0).max(0) * 10_000),
             _ => return Err(format!("unknown action {action}")),
         };
-        op.map_err(err)?.join().map_err(err)
+        wait!(op, 2500)
     }
 }
 

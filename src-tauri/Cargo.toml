@@ -1,6 +1,6 @@
 [package]
 name = "sonet"
-version = "1.1.1"
+version = "1.1.2"
 description = "SONET — Music, Made Visible."
 authors = ["Shawn Mendes"]
 edition = "2021"

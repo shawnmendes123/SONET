@@ -6,21 +6,37 @@ import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "./index";
 import type { WindowGeometry } from "../../stores/settings";
 
+/** Never let a switch wait forever on the system: answer with an error instead. */
+export function withTimeout<T>(p: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([
+    p,
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 /* ---------- Floating lyrics ---------- */
 
 export const overlay = {
   open: (geometry: WindowGeometry | null, locked: boolean) =>
-    isTauri() ? invoke("overlay_open", { geometry, locked }) : Promise.reject(new Error("Floating lyrics run in the SONET app.")),
-  close: () => (isTauri() ? invoke("overlay_close") : Promise.resolve()),
-  lock: (locked: boolean) => (isTauri() ? invoke("overlay_lock", { locked }) : Promise.resolve()),
+    isTauri()
+      ? withTimeout(invoke("overlay_open", { geometry, locked }), 8000, "Floating lyrics didn't open. Try again.")
+      : Promise.reject(new Error("Floating lyrics run in the SONET app.")),
+  close: () => (isTauri() ? withTimeout(invoke("overlay_close"), 5000, "Floating lyrics didn't close.") : Promise.resolve()),
+  lock: (locked: boolean) => (isTauri() ? withTimeout(invoke("overlay_lock", { locked }), 5000, "Floating lyrics didn't respond.") : Promise.resolve()),
 };
 
 /* ---------- Live wallpaper ---------- */
 
 export const wallpaper = {
   supported: async () => (isTauri() ? invoke<boolean>("wallpaper_supported").catch(() => false) : false),
-  start: () => (isTauri() ? invoke("wallpaper_start") : Promise.reject(new Error("Live wallpaper runs in the SONET app."))),
-  stop: () => (isTauri() ? invoke("wallpaper_stop") : Promise.resolve()),
+  start: () =>
+    isTauri()
+      ? withTimeout(invoke("wallpaper_start"), 8000, "The live wallpaper didn't start. Try again.")
+      : Promise.reject(new Error("Live wallpaper runs in the SONET app.")),
+  stop: () => (isTauri() ? withTimeout(invoke("wallpaper_stop"), 5000, "The live wallpaper didn't stop.") : Promise.resolve()),
 };
 
 /* ---------- Files ---------- */

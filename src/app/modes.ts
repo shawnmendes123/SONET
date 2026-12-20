@@ -5,12 +5,17 @@ import { appWindow, enterMiniWindow, exitMiniWindow } from "../services/platform
 const app = () => useApp.getState();
 let busy = false;
 
+/** One mode change at a time — but a window call that never answers must not lock the buttons for good. */
 async function guard(fn: () => Promise<void>) {
   if (busy) return;
   busy = true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await fn();
+    await Promise.race([fn(), new Promise<void>((res) => (timer = setTimeout(res, 3000)))]);
+  } catch (e) {
+    console.warn("SONET: mode change failed", e);
   } finally {
+    clearTimeout(timer);
     busy = false;
   }
 }

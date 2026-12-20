@@ -88,7 +88,10 @@ export class LocalSource {
   }
 
   async control(action: "toggle" | "play" | "pause" | "next" | "previous" | "seek", positionMs?: number) {
-    const ok = await invoke<boolean>("media_control", { action, positionMs: positionMs ?? null });
+    const ok = await Promise.race([
+      invoke<boolean>("media_control", { action, positionMs: positionMs ?? null }),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("The player didn't respond.")), 5000)),
+    ]);
     if (!ok) throw new Error(`${prettyApp("")} didn't accept that.`);
   }
 

@@ -122,8 +122,8 @@ pub fn run() {
                 let h = app.handle().clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(Duration::from_secs(5));
-                    let _ = h.clone().run_on_main_thread(move || {
-                        if let Err(e) = views::overlay_open(h, None, false) {
+                    tauri::async_runtime::spawn(async move {
+                        if let Err(e) = views::overlay_open(h, None, false).await {
                             eprintln!("smoke: overlay_open failed: {e}");
                         }
                     });
@@ -155,7 +155,7 @@ pub fn run() {
                 } else {
                     // Closing SONET closes its floating lyrics and wallpaper too.
                     let app = window.app_handle();
-                    views::overlay_close(app.clone());
+                    views::close_overlay(app);
                     views::cleanup(app);
                 }
             }

@@ -8,6 +8,10 @@
 //! Both windows load the normal frontend. An initialisation script tells the
 //! page which view to render, and the main window feeds them state with
 //! Tauri events.
+//!
+//! Every command here is `async`. Tauri runs synchronous commands on the main
+//! thread, and creating a webview there deadlocks on Windows (WebView2 needs
+//! that thread's message loop), which also stalls all later IPC.
 
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
@@ -31,7 +35,7 @@ pub struct Geometry {
 }
 
 #[tauri::command]
-pub fn overlay_open(app: AppHandle, geometry: Option<Geometry>, locked: bool) -> Result<(), String> {
+pub async fn overlay_open(app: AppHandle, geometry: Option<Geometry>, locked: bool) -> Result<(), String> {
     if let Some(w) = app.get_webview_window(OVERLAY) {
         let _ = w.show();
         let _ = w.set_ignore_cursor_events(locked);
@@ -87,7 +91,11 @@ fn place_overlay(app: &AppHandle, w: &WebviewWindow, geometry: Option<Geometry>)
 }
 
 #[tauri::command]
-pub fn overlay_close(app: AppHandle) {
+pub async fn overlay_close(app: AppHandle) {
+    close_overlay(&app);
+}
+
+pub fn close_overlay(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(OVERLAY) {
         let _ = w.close();
     }
@@ -95,7 +103,7 @@ pub fn overlay_close(app: AppHandle) {
 
 /// Locked = click-through. Unlocked = the bar can be dragged and resized.
 #[tauri::command]
-pub fn overlay_lock(app: AppHandle, locked: bool) -> Result<(), String> {
+pub async fn overlay_lock(app: AppHandle, locked: bool) -> Result<(), String> {
     let w = app.get_webview_window(OVERLAY).ok_or("Floating lyrics aren't open.")?;
     w.set_ignore_cursor_events(locked).map_err(|e| e.to_string())?;
     if !locked {
@@ -114,7 +122,7 @@ pub fn wallpaper_supported() -> bool {
 }
 
 #[tauri::command]
-pub fn wallpaper_start(app: AppHandle) -> Result<(), String> {
+pub async fn wallpaper_start(app: AppHandle) -> Result<(), String> {
     if !cfg!(windows) {
         return Err("Live wallpaper is available on Windows.".into());
     }
@@ -153,7 +161,11 @@ pub fn wallpaper_start(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn wallpaper_stop(app: AppHandle) {
+pub async fn wallpaper_stop(app: AppHandle) {
+    stop_wallpaper(&app);
+}
+
+pub fn stop_wallpaper(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(WALLPAPER) {
         #[cfg(windows)]
         if let Ok(h) = w.hwnd() {
@@ -167,7 +179,7 @@ pub fn wallpaper_stop(app: AppHandle) {
 
 /// Called on exit so the desktop never keeps a frozen frame of SONET.
 pub fn cleanup(app: &AppHandle) {
-    wallpaper_stop(app.clone());
+    stop_wallpaper(app);
 }
 
 #[cfg(windows)]
